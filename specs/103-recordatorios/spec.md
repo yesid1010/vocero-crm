@@ -68,7 +68,7 @@ el rótulo) y ya corre trabajo de fondo dentro del proceso con outbox y lease
 
 Reconciliación en vez de ganchos: un barrido por minuto (`src/server/recordatorios/worker.ts`,
 arrancado en `instrumentation.ts`) recalcula los recordatorios de las citas de
-las próximas 26 h según su hora actual y anula los que ya no aplican. Un
+los próximos 5 días según su hora actual (el de 24 h de un lunes se adelanta al sábado) y anula los que ya no aplican. Un
 pendiente vencido no se re-planea (se enviaría tarde, no se pierde); al
 enviar se re-valida la cita, el margen de 30 min y la ventana legal.
 

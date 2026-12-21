@@ -23,13 +23,18 @@ export function RecordatoriosAjustes({ puedeEditar }: { puedeEditar: boolean }) 
   const [plantillas, setPlantillas] = useState<Plantilla[]>([]);
   const [aviso, setAviso] = useState<{ ok: boolean; texto: string } | null>(null);
   const [guardando, setGuardando] = useState(false);
+  // Botones de respuesta rápida de la plantilla GUARDADA (null = sin plantilla).
+  const [botones, setBotones] = useState<number | null>(null);
 
   const cargar = useCallback(async () => {
     const [c, t] = await Promise.all([
-      pedir<{ settings: Config }>("/api/recordatorios/settings"),
+      pedir<{ settings: Config; botones: number | null }>("/api/recordatorios/settings"),
       pedir<{ templates: Plantilla[] }>("/api/templates"),
     ]);
-    if (c.ok) setCfg(c.data.settings);
+    if (c.ok) {
+      setCfg(c.data.settings);
+      setBotones(c.data.botones);
+    }
     if (t.ok) setPlantillas(t.data.templates);
   }, []);
   useCargar(cargar);
@@ -41,9 +46,12 @@ export function RecordatoriosAjustes({ puedeEditar }: { puedeEditar: boolean }) 
   async function guardar() {
     if (!cfg) return;
     setGuardando(true);
-    const r = await pedir<{ settings: Config }>("/api/recordatorios/settings", { method: "PUT", body: cfg });
+    const r = await pedir<{ settings: Config; botones: number | null }>("/api/recordatorios/settings", { method: "PUT", body: cfg });
     setGuardando(false);
-    if (r.ok) setCfg(r.data.settings);
+    if (r.ok) {
+      setCfg(r.data.settings);
+      setBotones(r.data.botones);
+    }
     setAviso(r.ok ? { ok: true, texto: "Recordatorios guardados" } : { ok: false, texto: r.message });
   }
 
@@ -85,14 +93,22 @@ export function RecordatoriosAjustes({ puedeEditar }: { puedeEditar: boolean }) 
           </select>
           {aprobadas.length === 0 && (
             <p className="text-xs text-text-3">
-              No tienes plantillas aprobadas. Créala en{" "}
+              No tienes plantillas aprobadas. Créala en Meta con la guía de abajo y sincronízala desde{" "}
               <Link href="/settings/templates" className="text-brand-text hover:underline">
                 Plantillas
-              </Link>{" "}
-              con la guía de abajo.
+              </Link>
+              .
             </p>
           )}
           {elegida && <p className="whitespace-pre-wrap rounded-sm border px-3 py-2 text-xs text-text-2">{elegida.body}</p>}
+          {elegida && elegida.id === cfg.templateId && botones !== null && botones < 3 && (
+            <p className="rounded-sm border border-warning-soft bg-warning-tint px-3 py-2 text-xs text-warning-text" role="status">
+              {botones === 0
+                ? "Esta plantilla no tiene botones: el paciente tendrá que contestar escribiendo."
+                : `Esta plantilla tiene ${botones} botón(es) de 3: solo funcionarán los primeros.`}{" "}
+              Si la acabas de cambiar en Meta, pulsa «Sincronizar» en Plantillas.
+            </p>
+          )}
         </div>
 
         <div className="flex flex-wrap gap-4 text-sm">
@@ -116,7 +132,10 @@ export function RecordatoriosAjustes({ puedeEditar }: { puedeEditar: boolean }) 
             <li>
               Tres botones de <b>respuesta rápida</b>, en este orden: <b>Confirmo</b>, <b>Cancelar</b>, <b>Cambiar hora</b>.
             </li>
-            <li>Envíala a revisión desde Plantillas y vuelve aquí cuando esté aprobada.</li>
+            <li>
+              Créala en el <b>Administrador de WhatsApp de Meta</b> (los botones no se pueden agregar desde Vocero) y,
+              cuando Meta la apruebe, pulsa <b>Sincronizar</b> en Plantillas para traerla.
+            </li>
           </ol>
         </details>
 

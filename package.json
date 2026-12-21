@@ -19,6 +19,7 @@
     "test:e2e": "node --env-file=.env scripts/e2e-selftest.mjs",
     "test:e2e:calendario": "node --env-file=.env scripts/e2e-calendario.mjs",
     "test:e2e:agenda-pro": "node --env-file=.env scripts/e2e-agenda-pro.mjs",
+    "test:e2e:recordatorios": "node --env-file=.env scripts/e2e-recordatorios.mjs",
     "test:e2e:resultados": "node --env-file=.env scripts/e2e-resultados.mjs",
     "test:e2e:lista": "node --env-file=.env scripts/e2e-lista-compartida.mjs",
     "test:e2e:cuenta-de-mensajes": "node --env-file=.env scripts/e2e-cuenta-de-mensajes.mjs",

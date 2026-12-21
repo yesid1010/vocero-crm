@@ -98,3 +98,18 @@ export async function confirmarCita(
     .where(and(eq(schema.booking.id, bookingId), eq(schema.booking.organizationId, org), isNull(schema.booking.confirmedAt)));
   return { confirmedAt: now, nueva: true };
 }
+
+/**
+ * fork: 103 — botones de respuesta rápida de la plantilla elegida (null sin
+ * plantilla). Ajustes advierte si son menos de 3: sin ellos el paciente no
+ * puede confirmar ni cancelar con un toque.
+ */
+export async function botonesDeLaElegida(org: string, templateId: string | null): Promise<number | null> {
+  if (!templateId) return null;
+  const [t] = await getDb()
+    .select({ n: schema.template.quickReplies })
+    .from(schema.template)
+    .where(scoped(schema.template.organizationId, org, eq(schema.template.id, templateId)))
+    .limit(1);
+  return t?.n ?? null;
+}

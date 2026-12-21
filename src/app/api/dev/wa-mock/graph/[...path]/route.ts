@@ -568,7 +568,10 @@ export async function POST(req: Request, ctx: Params) {
      * en `recipient`, con `recipient_type: "individual"`.
      */
     const destino = body.to as string | undefined;
-    if (destino && !esSoloDigitos(destino)) {
+    // fork: 103 — un número que termina en 131026 imita a un paciente cuyo
+    // teléfono no tiene WhatsApp: el self-test de recordatorios prueba así
+    // los reintentos y el aviso al equipo.
+    if (destino && (!esSoloDigitos(destino) || destino.endsWith("131026"))) {
       return Response.json(
         {
           error: {
@@ -619,6 +622,26 @@ export async function POST(req: Request, ctx: Params) {
           tplSend?.components?.find(
             (c) => (c.type ?? "").toLowerCase() === "body"
           )?.parameters?.length ?? 0;
+        // fork: 103 — Meta también rechaza parámetros de botón que la
+        // plantilla no tiene (un payload por respuesta rápida, como máximo).
+        const botones = ((known.components ?? []) as { type?: string; buttons?: { type?: string }[] }[])
+          .filter((c) => (c.type ?? "").toUpperCase() === "BUTTONS")
+          .flatMap((c) => c.buttons ?? [])
+          .filter((b) => (b.type ?? "").toUpperCase() === "QUICK_REPLY").length;
+        const botonesEnviados = (tplSend?.components ?? []).filter((c) => (c.type ?? "").toLowerCase() === "button").length;
+        if (botonesEnviados > botones) {
+          return Response.json(
+            {
+              error: {
+                message: `(#132000) Number of button parameters does not match: template has ${botones}, got ${botonesEnviados}`,
+                type: "OAuthException",
+                code: 132000,
+                fbtrace_id: "mock",
+              },
+            },
+            { status: 400 }
+          );
+        }
         if (expected !== got) {
           return Response.json(
             {

@@ -288,6 +288,13 @@
       "when": 1797891408117,
       "tag": "0040_recordatorios",
       "breakpoints": true
+    },
+    {
+      "idx": 41,
+      "version": "7",
+      "when": 1797893237902,
+      "tag": "0041_plantilla_botones",
+      "breakpoints": true
     }
   ]
 }
