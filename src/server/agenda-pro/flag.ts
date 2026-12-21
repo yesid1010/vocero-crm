@@ -1,4 +1,12 @@
-import { agendaEnabled, parseAgendaFlag } from "@/server/agenda/flag";
+import { agendaEnabled } from "@/server/agenda/flag";
+
+/**
+ * Mismos valores que `parseAgendaFlag` del autor, copiados a propósito: así
+ * este módulo depende solo de `agendaEnabled()`, y las pruebas del autor que
+ * simulan `@/server/agenda/flag` con solo esa función siguen funcionando.
+ */
+const ON_VALUES = new Set(["on", "1", "true", "si", "sí", "yes"]);
+const encendida = (raw: string | undefined) => ON_VALUES.has((raw ?? "").trim().toLowerCase());
 
 /**
  * fork: 102 — F2-02. Si esta instancia tiene agenda MULTIPROFESIONAL.
@@ -17,7 +25,7 @@ import { agendaEnabled, parseAgendaFlag } from "@/server/agenda/flag";
  * valide.
  */
 export function agendaProRequested(): boolean {
-  return parseAgendaFlag(process.env.AGENDA_PRO);
+  return encendida(process.env.AGENDA_PRO);
 }
 
 export function agendaProEnabled(): boolean {

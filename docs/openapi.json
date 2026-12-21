@@ -149,19 +149,21 @@
     "/api/bot/availability": {
       "get": {
         "summary": "Horarios para ofrecer (con la agenda encendida)",
-        "description": "Los horarios libres, que quedan REGISTRADOS como ofrecidos a esa conversación: después solo se puede reservar uno de ellos. Con la bandera `AGENDA` apagada responde 404 vacío (sin cuerpo).",
+        "description": "Los horarios libres, que quedan REGISTRADOS como ofrecidos a esa conversación: después solo se puede reservar uno de ellos. Con la bandera `AGENDA` apagada responde 404 vacío (sin cuerpo). Con `AGENDA_PRO` encendida (agenda multiprofesional) se pide por `serviceId` (obligatorio) y opcionalmente `professionalId`; cada hueco trae el profesional asignado.",
         "parameters": [
           { "name": "conversationId", "in": "query", "required": true, "schema": { "type": "string" } },
           { "name": "limit", "in": "query", "schema": { "type": "integer" } },
           { "name": "perDay", "in": "query", "schema": { "type": "integer" } },
           { "name": "days", "in": "query", "schema": { "type": "integer" } },
-          { "name": "date", "in": "query", "description": "AAAA-MM-DD: todas las horas libres de ese día.", "schema": { "type": "string", "format": "date" } }
+          { "name": "date", "in": "query", "description": "AAAA-MM-DD: todas las horas libres de ese día.", "schema": { "type": "string", "format": "date" } },
+          { "name": "serviceId", "in": "query", "description": "Solo con `AGENDA_PRO`: el servicio que pidió el paciente (la duración sale de él). Obligatorio en ese modo: sin él responde 422 `service_required` con la lista `services`. Sin `AGENDA_PRO` se ignora.", "schema": { "type": "string" } },
+          { "name": "professionalId", "in": "query", "description": "Solo con `AGENDA_PRO`: si el paciente pidió a alguien. Sin él, cada hora viene con el profesional que asigna el reparto (el que tiene menos citas ese día).", "schema": { "type": "string" } }
         ],
         "responses": {
           "200": { "description": "Horarios", "content": { "application/json": { "schema": { "type": "object", "properties": { "slots": { "type": "array", "items": { "$ref": "#/components/schemas/Hueco" } }, "diasConAgenda": { "type": "array", "items": { "type": "string" } }, "query": { "type": "object", "additionalProperties": true } } } } } },
           "404": { "description": "Vacío: la instancia no tiene agenda. Con cuerpo de error: no existe la conversación." },
           "409": { "$ref": "#/components/responses/SinOrganizacion" },
-          "422": { "$ref": "#/components/responses/Invalido" }
+          "422": { "description": "Parámetros inválidos, o (con `AGENDA_PRO`) `service_required`: falta `serviceId` y `services` trae la lista para preguntarle al paciente.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ServicioRequerido" } } } }
         }
       }
     },
@@ -169,17 +171,17 @@
       "post": {
         "summary": "Reservar una cita (con la agenda encendida)",
         "description": "Solo un horario que se le ofreció a esa conversación.",
-        "requestBody": { "required": true, "content": { "application/json": { "schema": { "type": "object", "required": ["conversationId", "startUtc"], "properties": { "conversationId": { "type": "string" }, "startUtc": { "type": "string", "format": "date-time" }, "notes": { "type": ["string", "null"] } } } } } },
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "type": "object", "required": ["conversationId", "startUtc"], "properties": { "conversationId": { "type": "string" }, "startUtc": { "type": "string", "format": "date-time" }, "notes": { "type": ["string", "null"] }, "serviceId": { "type": ["string", "null"], "description": "Solo con `AGENDA_PRO` (ahí obligatorio): el mismo servicio con el que pediste los horarios." }, "professionalId": { "type": ["string", "null"], "description": "Solo con `AGENDA_PRO`: el `professionalId` del hueco que ofreciste, para que la cita quede con ESE profesional. Sin él se asigna por reparto." } } } } } },
         "responses": {
           "201": { "description": "Reservada", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Cita" } } } },
           "404": { "description": "Sin agenda (vacío) o no existe la conversación." },
           "409": { "$ref": "#/components/responses/ConflictoDeAgenda" },
-          "422": { "$ref": "#/components/responses/Invalido" }
+          "422": { "description": "Cuerpo inválido, o (con `AGENDA_PRO`) `service_required` con la lista `services`.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ServicioRequerido" } } } }
         }
       },
       "patch": {
         "summary": "Mover la próxima cita (con la agenda encendida)",
-        "requestBody": { "required": true, "content": { "application/json": { "schema": { "type": "object", "required": ["conversationId", "startUtc"], "properties": { "conversationId": { "type": "string" }, "startUtc": { "type": "string", "format": "date-time" } } } } } },
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "type": "object", "required": ["conversationId", "startUtc"], "properties": { "conversationId": { "type": "string" }, "startUtc": { "type": "string", "format": "date-time" }, "professionalId": { "type": ["string", "null"], "description": "Solo con `AGENDA_PRO`: cambiar de profesional al mover. Sin él, conserva el que tenía." } } } } } },
         "responses": {
           "200": { "description": "Movida", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Cita" } } } },
           "404": { "description": "Sin agenda (vacío), o no hay cita que mover." },
@@ -268,7 +270,8 @@
           }
         }
       },
-      "Hueco": { "type": "object", "properties": { "startUtc": { "type": "string" }, "endUtc": { "type": "string" }, "label": { "type": "string" }, "dayIso": { "type": "string" }, "dayLabel": { "type": "string" }, "time": { "type": "string" } } },
+      "Hueco": { "type": "object", "properties": { "startUtc": { "type": "string" }, "endUtc": { "type": "string" }, "label": { "type": "string" }, "dayIso": { "type": "string" }, "dayLabel": { "type": "string" }, "time": { "type": "string" }, "professionalId": { "type": ["string", "null"], "description": "Solo con `AGENDA_PRO`: quién atiende esa hora. Si se lo nombras al paciente, mándalo al reservar." }, "professionalName": { "type": ["string", "null"], "description": "Solo con `AGENDA_PRO`: el nombre para decírselo al paciente." } } },
+      "ServicioRequerido": { "type": "object", "description": "422. `error.code` es `service_required` (falta `serviceId` en agenda multiprofesional) o `invalid_body`. `services` solo viene en el primer caso.", "properties": { "error": { "type": "object", "properties": { "code": { "type": "string" }, "message": { "type": "string" } } }, "services": { "type": "array", "items": { "type": "object", "properties": { "id": { "type": "string" }, "name": { "type": "string" }, "durationMinutes": { "type": "integer" } } } } } },
       "Cita": { "type": "object", "properties": { "bookingId": { "type": "string" }, "meetingLink": { "type": ["string", "null"] }, "linkPending": { "type": "boolean", "description": "La cita existe pero el enlace llega después: no prometas uno que no tienes." }, "label": { "type": "string" } } },
       "Mensaje": {
         "type": "object",

@@ -5,6 +5,8 @@ import {
   agendaProMisconfigured,
 } from "@/server/agenda-pro/flag";
 import { checkAgendaPro } from "@/server/doctor/fork-checks";
+import { parseAgendaFlag } from "@/server/agenda/flag";
+import { agendaProRequested } from "@/server/agenda-pro/flag";
 
 /** fork: 102 — F2-02. La bandera depende de AGENDA y se apaga por defecto. */
 
@@ -42,6 +44,16 @@ describe("agendaProEnabled", () => {
     expect(res.status).toBe(404);
     expect(await res.text()).toBe("");
   });
+});
+
+describe("valores que cuentan como encendida", () => {
+  it.each(["on", "ON", " 1 ", "true", "si", "sí", "yes", "off", "0", "no", "", "encendida"])(
+    "AGENDA_PRO=%j se lee igual que AGENDA",
+    (v) => {
+      vi.stubEnv("AGENDA_PRO", v);
+      expect(agendaProRequested()).toBe(parseAgendaFlag(v));
+    }
+  );
 });
 
 describe("checkAgendaPro (doctor)", () => {

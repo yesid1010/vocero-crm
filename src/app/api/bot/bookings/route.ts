@@ -7,6 +7,13 @@ import {
   rescheduleForConversation,
 } from "@/server/agenda/service";
 import { bookingErrorResponse, bookingPayload } from "@/server/agenda/http";
+import { agendaProEnabled } from "@/server/agenda-pro/flag";
+import {
+  moverParaBot,
+  reservarParaBot,
+  ServicioRequerido,
+  servicioRequeridoResponse,
+} from "@/server/agenda-pro/bot";
 
 export const dynamic = "force-dynamic";
 
@@ -23,15 +30,21 @@ export const dynamic = "force-dynamic";
  * semanas en ese mismo sistema.
  */
 
+// fork: 102 — `serviceId` y `professionalId` opcionales. Solo cuentan con
+// AGENDA_PRO encendida (ahí `serviceId` es obligatorio al crear); sin ella se
+// ignoran y el contrato es el de siempre.
 const createSchema = z.object({
   conversationId: z.string().min(1),
   startUtc: z.string().min(1),
   notes: z.string().nullish(),
+  serviceId: z.string().min(1).nullish(),
+  professionalId: z.string().min(1).nullish(),
 });
 
 const rescheduleSchema = z.object({
   conversationId: z.string().min(1),
   startUtc: z.string().min(1),
+  professionalId: z.string().min(1).nullish(),
 });
 
 export async function POST(req: Request) {
@@ -40,6 +53,23 @@ export async function POST(req: Request) {
 
   const body = await parseBody(req, createSchema);
   if (!body.ok) return body.response;
+
+  if (agendaProEnabled()) {
+    try {
+      const result = await reservarParaBot({
+        organizationId: gate.organizationId,
+        conversationId: body.data.conversationId,
+        startUtc: body.data.startUtc,
+        serviceId: body.data.serviceId,
+        professionalId: body.data.professionalId,
+        notes: body.data.notes ?? null,
+      });
+      return Response.json(bookingPayload(result), { status: 201 });
+    } catch (err) {
+      if (err instanceof ServicioRequerido) return servicioRequeridoResponse(err);
+      return bookingErrorResponse(err);
+    }
+  }
 
   try {
     const result = await createSessionBooking({
@@ -63,6 +93,20 @@ export async function PATCH(req: Request) {
 
   const body = await parseBody(req, rescheduleSchema);
   if (!body.ok) return body.response;
+
+  if (agendaProEnabled()) {
+    try {
+      const result = await moverParaBot({
+        organizationId: gate.organizationId,
+        conversationId: body.data.conversationId,
+        startUtc: body.data.startUtc,
+        professionalId: body.data.professionalId,
+      });
+      return Response.json(bookingPayload(result));
+    } catch (err) {
+      return bookingErrorResponse(err);
+    }
+  }
 
   try {
     const result = await rescheduleForConversation({

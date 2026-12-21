@@ -12,6 +12,13 @@ import {
 import { getSettings } from "@/server/agenda/settings";
 import { armarHuecos, daysWithAgenda } from "@/server/agenda/spread";
 import { replaceOffers } from "@/server/agenda/offers";
+import { bookingErrorResponse } from "@/server/agenda/http";
+import { agendaProEnabled } from "@/server/agenda-pro/flag";
+import {
+  huecosParaBot,
+  ServicioRequerido,
+  servicioRequeridoResponse,
+} from "@/server/agenda-pro/bot";
 
 export const dynamic = "force-dynamic";
 
@@ -96,6 +103,29 @@ export async function GET(req: Request) {
   const limit = clamp(url.searchParams.get("limit"), LIMITS.limit);
   const perDay = clamp(url.searchParams.get("perDay"), LIMITS.perDay);
   const days = clamp(url.searchParams.get("days"), LIMITS.days);
+
+  // fork: 102 — agenda multiprofesional: huecos por servicio (y profesional).
+  // Con la bandera apagada, `serviceId`/`professionalId` se ignoran y todo
+  // sigue igual que antes (contrato compatible).
+  if (agendaProEnabled()) {
+    try {
+      return Response.json(
+        await huecosParaBot({
+          organizationId,
+          conversationId,
+          serviceId: url.searchParams.get("serviceId")?.trim() || null,
+          professionalId: url.searchParams.get("professionalId")?.trim() || null,
+          date,
+          limit,
+          perDay,
+          days,
+        })
+      );
+    } catch (err) {
+      if (err instanceof ServicioRequerido) return servicioRequeridoResponse(err);
+      return bookingErrorResponse(err);
+    }
+  }
 
   const settings = await getSettings(organizationId);
   const now = new Date();

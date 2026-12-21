@@ -251,6 +251,22 @@ export async function disponibilidadPro(q: ConsultaPro): Promise<HuecoPro[]> {
   return huecosSinPreferencia(huecos, ctx.carga, (iso) => dayIsoInTz(new Date(iso), tz));
 }
 
+/**
+ * Cuántos inicios tendría el día si NADA estuviera ocupado (ni aviso mínimo):
+ * distingue "ese día no se atiende" de "ese día está lleno" para el agente.
+ */
+export async function candidatosDelDiaPro(q: ConsultaPro & { dia: string }): Promise<number> {
+  const ctx = await cargarContexto(getDb(), { ...q, desde: q.dia, hasta: q.dia });
+  return calcularHuecos({
+    ...ctx.entrada,
+    clinica: { ...ctx.entrada.clinica, minNoticeHours: 0 },
+    ocupadoPorProfesional: new Map(),
+    ocupadoPorUnidad: new Map(),
+    bloqueosClinica: [],
+    now: new Date(0),
+  }).length;
+}
+
 /** El hueco exacto de un instante, recalculado AHORA. null si ya no existe. */
 async function huecoEn(
   db: Db,
