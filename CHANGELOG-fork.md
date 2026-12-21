@@ -51,6 +51,14 @@ Cambios propios sobre Vocero CRM. Los del autor siguen en `CHANGELOG.md`.
   **Servicio por defecto** (`service.is_default`, migración 0038): si el
   agente no manda servicio se agenda ese, así Nea sin cambios sigue
   agendando. `agendaId` se acepta como alias de `professionalId`.
+- **Pantallas** (F2-11, F2-12): Ajustes → Agenda suma servicios (duración,
+  limpieza, precio, por defecto, unidades permitidas), unidades y
+  profesionales (color, especialidad, servicios, horario propio). Nueva vista
+  **Citas → Ver por profesional** (`/bookings/profesionales`): una columna por
+  profesional, colores, filtro por unidad, crear con clic en un hueco, mover
+  arrastrando (también a otro profesional) y marcar realizada / no asistió /
+  cancelar. Rutas nuevas para la recepción: `GET/POST /api/agenda-pro/bookings`,
+  `PATCH /api/agenda-pro/bookings/:id`, `GET /api/agenda-pro/availability`.
 - **Compatible con Nea** (F2-10b): el contexto trae `booking.agendas`
   (formato de Vocero Cloud), cada hueco trae `agenda: {id, name}` y la oferta
   registra servicio y profesional por instante (migración 0039): reservar sin
@@ -70,7 +78,7 @@ Cambios propios sobre Vocero CRM. Los del autor siguen en `CHANGELOG.md`.
 - **Reactivar una cita sobre otra ya no da 500**: `markBookingStatus` traduce
   también el 23P01 a `slot_taken`.
 - **Pruebas contra Postgres real**: nuevo `pnpm test:db`
-  (`vitest.integration.config.ts`, carpeta `tests/integration/`), 100 casos,
+  (`vitest.integration.config.ts`, carpeta `tests/integration/`), 105 casos,
   incluida una carrera de 50 reservas simultáneas.
 
 ### Seguridad

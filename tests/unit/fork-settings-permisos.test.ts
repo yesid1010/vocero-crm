@@ -13,7 +13,16 @@ const API = join(process.cwd(), "src/app/api");
  * Carpetas de configuración que se vigilan. fork: 102 — se suman la agenda
  * (horario y conector) y el catálogo de la agenda multiprofesional.
  */
-const RAICES = ["settings", "calendar/settings", "agenda-pro"];
+const RAICES = [
+  "settings",
+  "calendar/settings",
+  // Solo el CATÁLOGO es configuración. `agenda-pro/bookings` y
+  // `agenda-pro/availability` son trabajo diario de la recepción (agendar,
+  // mover): abiertas a todo el equipo, igual que `/api/bookings`.
+  "agenda-pro/professionals",
+  "agenda-pro/rooms",
+  "agenda-pro/services",
+];
 
 /** Envoltorios que ya exigen poder configurar. */
 const ENVOLTORIOS_SEGUROS = ["withConfigAuth", "withApiSettingsAuth"];
