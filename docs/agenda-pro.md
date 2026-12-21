@@ -1,0 +1,60 @@
+# Agenda multiprofesional (fork 102)
+
+Profesionales con su horario, servicios con duración propia y unidades
+(sillones), sin choques. Spec: [specs/102-agenda-multiprofesional](../specs/102-agenda-multiprofesional/spec.md).
+
+## Encenderla
+
+```bash
+AGENDA=on
+AGENDA_PRO=on
+pnpm agenda-pro:activar   # una vez: crea "Profesional principal" y le asigna las citas existentes
+```
+
+Con `AGENDA_PRO` apagada, toda esta superficie responde **404** y la agenda
+simple funciona igual que siempre. `pnpm doctor` avisa si `AGENDA_PRO` está
+encendida sin `AGENDA`.
+
+## API de administración (`/api/agenda-pro/*`)
+
+Sesión del CRM (cookie). Respuestas de error con el sobre estándar
+`{ "error": { "code", "message" } }`.
+
+| Método y ruta | Quién | Qué hace |
+|---|---|---|
+| `GET /professionals` | todo el equipo | Lista con `serviceIds` |
+| `POST /professionals` | owner, admin | `{ name, specialty?, color?, userId?, weeklyHours? }` → 201 |
+| `PATCH /professionals/:id` | owner, admin | Campos parciales y `active`. Al desactivar devuelve `citasFuturas` (R9) |
+| `DELETE /professionals/:id` | owner, admin | 204; **409** si tiene citas (se desactiva) |
+| `PUT /professionals/:id/services` | owner, admin | `{ ids: [serviceId…] }` reemplaza lo que presta |
+| `PUT /professionals/:id/hours` | owner, admin **o el propio profesional vinculado** | `{ weeklyHours: {...} \| null }` (null = hereda el de la clínica) |
+| `GET /rooms` | todo el equipo | Unidades |
+| `POST /rooms` · `PATCH /rooms/:id` · `DELETE /rooms/:id` | owner, admin | Nombre único por clínica (sin distinguir mayúsculas: 409) |
+| `GET /services` | todo el equipo | Lista con `roomIds` |
+| `POST /services` | owner, admin | `{ name, durationMinutes (5–480, múltiplo de 5), bufferMinutes? (0–120), requiresRoom?, priceCents? }` |
+| `PATCH /services/:id` · `DELETE /services/:id` | owner, admin | Cambiar la duración no toca citas ya creadas (R1). Borrar con citas: 409 |
+| `PUT /services/:id/rooms` | owner, admin | `{ ids: [roomId…] }`; lista vacía = cualquier unidad (R5) |
+
+Códigos: **401** sin sesión · **403** sin permiso · **404** no existe o es de
+otra organización (no se distingue) · **409** conflicto (nombre repetido,
+borrar con citas) · **422** body inválido.
+
+### Formato del horario
+
+```json
+{ "mon": [{ "start": "08:00", "end": "12:00" }, { "start": "14:00", "end": "18:00" }], "sat": [] }
+```
+
+Días `mon`…`sun`, horas `HH:mm` de pared en la zona de la clínica, fin después
+del inicio, sin franjas solapadas el mismo día. Un día ausente o vacío = no
+trabaja. El horario efectivo es la intersección con el de la clínica (R4).
+
+## Seguridad
+
+- Rutas protegidas por `withConfigAuth` y vigiladas por
+  `tests/unit/fork-settings-permisos.test.ts`: una ruta nueva que escriba sin
+  chequeo de rol rompe la suite.
+- FKs compuestas con `organization_id`: la base impide referenciar recursos de
+  otra organización aunque el código falle.
+- Choques imposibles en la base: restricciones `EXCLUDE` por profesional y por
+  unidad (migración 0037).
