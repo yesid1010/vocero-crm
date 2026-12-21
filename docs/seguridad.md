@@ -1,0 +1,98 @@
+# Revisión de seguridad · OWASP Top 10
+
+**Tarea**: F1-10 del plan de trabajo · **Fecha**: 21 dic 2026 · **Versión revisada**: `main` en `0b898cf` (Vocero 2.14.1 + specs 100 y 101 del fork)
+
+Revisión de código contra las diez categorías de OWASP Top 10 (2021), con evidencia en el repositorio. No es una prueba de penetración: no se atacó una instancia desplegada.
+
+## Resumen
+
+| Categoría | Estado | Hallazgos abiertos |
+|---|---|---|
+| A01 Control de acceso | ✅ corregido en el fork | Aislamiento por organización sin RLS (se aborda en la Fase 5) |
+| A02 Fallas criptográficas | ✅ bien | — |
+| A03 Inyección | ✅ bien | — |
+| A04 Diseño inseguro | ⚠️ aceptado | Diseño de una organización por instancia (Fase 5) |
+| A05 Configuración insegura | ✅ corregido en el fork | CSP completa pendiente |
+| A06 Componentes vulnerables | ⚠️ medio | 4 moderadas en producción; críticas y altas solo en herramientas de desarrollo |
+| A07 Autenticación | ⚠️ medio | Sin MFA (Fase 6), sin verificación de correo |
+| A08 Integridad | ⚠️ medio | Firma de webhooks opcional |
+| A09 Registro y monitoreo | ⚠️ medio | Sin auditoría de accesos (Fase 6) ni alertas (Fase 8) |
+| A10 SSRF | ⚠️ bajo | `baseUrl` de IA acepta direcciones internas (solo owner/admin) |
+
+**Sin hallazgos altos abiertos que afecten a producción.**
+
+## Detalle por categoría
+
+### A01 · Control de acceso roto
+
+- **Corregido (spec 100):** las escrituras de `src/app/api/settings/*` exigen `canConfigure` mediante `withConfigAuth`; el GET del webhook también. Una prueba de regresión recorre todas las rutas de Ajustes.
+- **Revisado:** todas las rutas de `src/app/api/` tienen autenticación, salvo las que deben ser públicas: el handler de Better Auth, `/api/health`, los íconos de marca, la especificación OpenAPI del bot y `/api/v1/mcp`, que autentica por llave dentro de `responderMcp`.
+- **Abierto:** el aislamiento entre organizaciones depende de que cada consulta filtre por `organizationId`; la base no lo impone. Con una sola organización por instancia el riesgo es nulo; antes de abrir el registro a varias clínicas se necesita RLS (Fase 5, tareas F5-02 a F5-04).
+
+### A02 · Fallas criptográficas
+
+- Secretos de integraciones (tokens de WhatsApp, llaves de IA, credenciales de Google y Zoom) cifrados con **AES-256-GCM** (`src/lib/crypto/index.ts`) y la llave `ENCRYPTION_KEY` de 32 bytes.
+- Contraseñas con el hash de Better Auth; los secretos no vuelven a la interfaz (solo los últimos 4 caracteres).
+- HSTS de un año (spec 101).
+- **A futuro:** los datos de pacientes (Fase 7) llevarán documento cifrado con índice HMAC.
+
+### A03 · Inyección
+
+- Todas las consultas pasan por Drizzle con parámetros. Único `sql.raw` (`src/server/analytics/bot.ts:68`) con un identificador constante, sin entrada del usuario.
+- Los dos `dangerouslySetInnerHTML` de `src/app/layout.tsx` solo inyectan variables CSS a partir de colores validados (`isValidHex` en `normalizeBranding`, `temaPropio` en `src/lib/temas.ts`).
+- Entradas validadas con Zod en el borde (`parseBody`).
+
+### A04 · Diseño inseguro
+
+- **Aceptado por ahora:** el diseño es de una organización por instancia. El paso a multiempresa tiene su fase y su suite de aislamiento (Fase 5).
+- Los mocks de desarrollo están detrás de `dev-guard` y nunca se activan en producción.
+
+### A05 · Configuración insegura
+
+- **Corregido (spec 101):** la app no arranca con valores `REEMPLAZA_…`; `SETUP_TOKEN` protege el primer registro; `pnpm doctor` avisa si faltan `META_APP_SECRET` o `SETUP_TOKEN` en producción; seis cabeceras de seguridad.
+- **Abierto:** solo `frame-ancestors` de CSP. Una CSP completa necesita inventariar los scripts en línea de Next y el SDK de Facebook del alta de Meta.
+
+### A06 · Componentes vulnerables
+
+`pnpm audit` (21 dic 2026): 17 avisos en total, **1 crítico, 9 altos y 7 moderados**.
+
+| Alcance | Paquetes | Riesgo real |
+|---|---|---|
+| Solo desarrollo y build | `cross-spawn` (crítico y altos, solo Windows, vía eslint), `brace-expansion` (vía eslint), `nanoid` y `postcss` (vía autoprefixer en el build) | No viajan en la imagen de producción; el de `cross-spawn` solo aplica en Windows |
+| Producción (`pnpm audit --prod`) | 4 moderados: `semver` (ReDoS, vía `sharp` y `next`), `baseline-browser-mapping`, `esbuild` (servidor de desarrollo de `drizzle-kit`) | Ninguno procesa datos del usuario |
+
+**Acción recomendada:** revisar si el autor los corrige al subir versiones (Dependabot avisa); si no, agregar `overrides` de pnpm para las versiones corregidas en un PR aparte, para no mezclar cambios del lockfile con código.
+
+### A07 · Fallas de identificación y autenticación
+
+- **Corregido (spec 101):** el límite de 10 intentos cada 10 minutos ya no se evade falseando `X-Forwarded-For`.
+- Contraseña mínima de 8 caracteres; sesiones de Better Auth.
+- **Abierto:** sin MFA (Fase 6, F6-08); `requireEmailVerification: false` (aceptable mientras las cuentas de equipo las crea el dueño).
+
+### A08 · Fallas de integridad de software y datos
+
+- Los webhooks de Meta se verifican con HMAC y comparación en tiempo constante **solo si `META_APP_SECRET` está definido**; si no, la única protección es el token secreto de la URL. `pnpm doctor` lo advierte (spec 101).
+- Dependabot activo; la imagen se construye con `--frozen-lockfile`.
+- **Recomendación:** hacer obligatorio `META_APP_SECRET` en producción cuando se active Embedded Signup (Fase 4).
+
+### A09 · Fallas de registro y monitoreo
+
+- Errores no controlados se registran sin stack hacia el cliente (`withAuth`).
+- **Abierto:** no hay registro de auditoría de accesos ni de denegaciones (Fase 6, F6-10) ni alertas operativas (Fase 8, F8-11).
+
+### A10 · Falsificación de solicitudes del lado del servidor (SSRF)
+
+- La descarga de creativos de anuncios solo acepta dominios de Meta por HTTPS y revalida cada redirección.
+- **Abierto (bajo):** la `baseUrl` del proveedor de IA acepta `http://` y direcciones internas. Desde la spec 100 solo la puede cambiar un owner o admin, así que el riesgo queda acotado a cuentas de confianza. **Recomendación:** en producción, rechazar rangos privados y `localhost` (tarea nueva sugerida F1-12).
+
+## Pendientes que salen de esta revisión
+
+| Pendiente | Dónde se resuelve |
+|---|---|
+| RLS y suite de aislamiento entre organizaciones | Fase 5 (F5-02 a F5-04, F5-16) |
+| MFA y auditoría de accesos | Fase 6 (F6-08, F6-10) |
+| Alertas operativas | Fase 8 (F8-11) |
+| CSP completa | Nueva tarea, antes de la Fase 5 |
+| `overrides` para dependencias de desarrollo y moderadas de producción | Nueva tarea, PR aparte |
+| Bloquear rangos privados en la `baseUrl` de IA | Nueva tarea F1-12 |
+| `META_APP_SECRET` obligatorio en producción | Fase 4, al activar Embedded Signup |
