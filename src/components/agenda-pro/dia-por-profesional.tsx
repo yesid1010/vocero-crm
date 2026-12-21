@@ -384,7 +384,13 @@ export function DiaPorProfesional({
                   No asistió
                 </Button>
               )}
-              {detalle.status !== "cancelada" && (
+              {detalle.status === "realizada" && (
+                <Button size="sm" variant="outline" onClick={() => accion(detalle, { action: "status", status: "no_show" })}>
+                  Corregir: no asistió
+                </Button>
+              )}
+              {/* Una cita que ya pasó (realizada o no asistió) no se cancela. */}
+              {detalle.status === "agendada" && (
                 <Button size="sm" variant="destructive" onClick={() => accion(detalle, { action: "cancel" })}>
                   Cancelar cita
                 </Button>

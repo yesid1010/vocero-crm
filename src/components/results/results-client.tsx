@@ -12,6 +12,8 @@ import { BotSection } from "./bot-section";
 import { HygieneSection } from "./hygiene-section";
 import { defaultRange, RangePicker, type Range } from "./range-picker";
 import { SalesSection } from "./sales-section";
+import { ProfesionalesSection } from "./fork-profesionales-section";
+import type { BloqueProfesionales } from "@/server/analytics/fork-profesionales";
 
 type Block<T> = { data: T | null; loading: boolean; error: string | null };
 
@@ -63,11 +65,14 @@ async function cargar<T>(
 export function ResultsClient({
   currency,
   agenda,
+  agendaPro = false,
   today,
   timezone,
 }: {
   currency: string;
   agenda: boolean;
+  /** fork: 102 — con AGENDA_PRO se suma «Citas por profesional». */
+  agendaPro?: boolean;
   /** Hoy en la zona del negocio (`YYYY-MM-DD`), resuelto en el servidor. */
   today: string;
   timezone: string;
@@ -77,6 +82,7 @@ export function ResultsClient({
   const [ads, setAds] = useState<Block<AdsBlockDto>>(inicial);
   const [bot, setBot] = useState<Block<BotBlockDto>>(inicial);
   const [hygiene, setHygiene] = useState<Block<HygieneBlockDto>>(inicial);
+  const [profesionales, setProfesionales] = useState<Block<BloqueProfesionales>>(inicial);
 
   useEffect(() => {
     const ctl = new AbortController();
@@ -84,8 +90,9 @@ export function ResultsClient({
     void cargar(`/api/analytics/sales?${q}`, setSales, ctl.signal);
     void cargar(`/api/analytics/ads?${q}`, setAds, ctl.signal);
     void cargar(`/api/analytics/bot?${q}`, setBot, ctl.signal);
+    if (agendaPro) void cargar(`/api/analytics/profesionales?${q}`, setProfesionales, ctl.signal);
     return () => ctl.abort();
-  }, [range]);
+  }, [range, agendaPro]);
 
   // La higiene describe el AHORA: no depende del rango elegido.
   useEffect(() => {
@@ -110,6 +117,7 @@ export function ResultsClient({
         <SalesSection {...sales} currency={currency} />
         <AdsSection {...ads} />
         <BotSection {...bot} agenda={agenda} />
+        {agendaPro && <ProfesionalesSection {...profesionales} />}
         <HygieneSection {...hygiene} currency={currency} />
       </div>
     </div>
