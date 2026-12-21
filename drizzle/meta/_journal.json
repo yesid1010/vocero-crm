@@ -295,6 +295,13 @@
       "when": 1797893237902,
       "tag": "0041_plantilla_botones",
       "breakpoints": true
+    },
+    {
+      "idx": 42,
+      "version": "7",
+      "when": 1797895288771,
+      "tag": "0042_telefono_urgencias",
+      "breakpoints": true
     }
   ]
 }

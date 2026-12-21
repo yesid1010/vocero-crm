@@ -24,6 +24,8 @@ const RAICES = [
   "agenda-pro/services",
   // fork: 103 — configuración de recordatorios (confirmar una cita es trabajo del equipo).
   "recordatorios/settings",
+  // fork: 104 — el kit odontológico reescribe el rol y el conocimiento.
+  "fork/kit-odontologia",
 ];
 
 /** Envoltorios que ya exigen poder configurar. */

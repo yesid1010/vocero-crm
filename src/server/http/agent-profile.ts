@@ -39,6 +39,7 @@ export const GET = conSesion(async (session) => {
       // 034
       role: rolDe(p.role).clave,
       tools: herramientasEfectivas(p.tools),
+      urgencyPhone: p.urgencyPhone ?? null, // fork: 104
     },
     // 034 — Sin la bandera, la pantalla no ofrece agendar ni reprogramar.
     agendaEnabled: agendaEnabled(),
@@ -67,6 +68,15 @@ const putSchema = z.object({
     .max(HORAS_REACTIVACION_MAX, `Las horas no pueden pasar de ${HORAS_REACTIVACION_MAX} (30 días)`)
     .nullable()
     .optional(),
+  // fork: 104 — Teléfono de urgencias: dígitos, espacios, +, guiones y paréntesis.
+  urgencyPhone: z
+    .string()
+    .trim()
+    .max(30)
+    .regex(/^\+?[\d\s()-]{7,30}$/, "Escribe un teléfono válido, por ejemplo +57 300 123 4567")
+    .nullable()
+    .optional()
+    .or(z.literal("").transform(() => null)),
   // 034 — Solo claves del catálogo; `escalar` se guarda siempre.
   tools: z
     .array(z.enum(CLAVES_HERRAMIENTA as [ClaveHerramienta, ...ClaveHerramienta[]]))

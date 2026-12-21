@@ -20,6 +20,7 @@
     "test:e2e:calendario": "node --env-file=.env scripts/e2e-calendario.mjs",
     "test:e2e:agenda-pro": "node --env-file=.env scripts/e2e-agenda-pro.mjs",
     "test:e2e:recordatorios": "node --env-file=.env scripts/e2e-recordatorios.mjs",
+    "test:e2e:odontologia": "node --env-file=.env scripts/e2e-odontologia.mjs",
     "test:e2e:resultados": "node --env-file=.env scripts/e2e-resultados.mjs",
     "test:e2e:lista": "node --env-file=.env scripts/e2e-lista-compartida.mjs",
     "test:e2e:cuenta-de-mensajes": "node --env-file=.env scripts/e2e-cuenta-de-mensajes.mjs",
@@ -43,6 +44,7 @@
     "db:migrate": "drizzle-kit migrate",
     "seed:demo": "esbuild scripts/seed/demo.ts --bundle --platform=node --format=esm --outfile=.tmp-seed-demo.mjs --alias:@=./src --packages=external && node .tmp-seed-demo.mjs",
     "init-env": "esbuild scripts/init-env.ts --bundle --platform=node --format=esm --outfile=.tmp-init-env.mjs --alias:@=./src --log-level=warning && node .tmp-init-env.mjs",
+    "kit:odontologia": "esbuild scripts/kit-odontologia.ts --bundle --platform=node --format=esm --outfile=.tmp-kit-odontologia.mjs --alias:@=./src --packages=external --log-level=warning && node --env-file=.env .tmp-kit-odontologia.mjs",
     "agenda-pro:activar": "esbuild scripts/agenda-pro-activar.ts --bundle --platform=node --format=esm --outfile=.tmp-agenda-pro-activar.mjs --alias:@=./src --packages=external --log-level=warning && node --env-file=.env .tmp-agenda-pro-activar.mjs",
     "doctor": "esbuild scripts/doctor.ts --bundle --platform=node --format=esm --outfile=.tmp-doctor.mjs --alias:@=./src --log-level=warning --banner:js=\"import { createRequire } from 'module'; const require = createRequire(import.meta.url);\" && node .tmp-doctor.mjs"
   },

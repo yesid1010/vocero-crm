@@ -1,6 +1,6 @@
 import type { schema } from "@/lib/db";
 import { renderKb } from "@/server/ai/prompts";
-import { herramientasEfectivas, rolDe } from "@/lib/agent-roles";
+import { esRolClinico, herramientasEfectivas, rolDe } from "@/lib/agent-roles";
 
 type AgentProfile = typeof schema.agentProfile.$inferSelect;
 type KbEntry = typeof schema.kbEntry.$inferSelect;
@@ -34,6 +34,9 @@ export function serializeBotProfile(profile: AgentProfile, kb: KbEntry[], llm: B
       greeting: profile.greeting ?? null,
       role: rolDe(profile.role).clave,
       tools: herramientasEfectivas(profile.tools),
+      // fork: 104 — F4-02. Aditivos: un cerebro que no los conozca los ignora.
+      clinical: esRolClinico(profile.role),
+      urgencyPhone: profile.urgencyPhone ?? null,
     },
     kb: renderKb(kb),
     resources: [] as { label: string; url: string }[],
