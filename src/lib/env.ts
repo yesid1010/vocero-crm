@@ -120,7 +120,29 @@ let cached: Env | null = null;
  * activar los defaults.
  */
 export function safeParseEnv(source: Record<string, string | undefined>) {
-  return envSchema.safeParse(stripEmpty(source));
+  const limpio = stripEmpty(source);
+  const parsed = envSchema.safeParse(limpio);
+  // fork: F1-07 — un valor copiado tal cual de .env.example (REEMPLAZA_…) puede
+  // pasar la validación de forma (un BETTER_AUTH_SECRET de 29 caracteres) y
+  // dejar la instancia con un secreto público. Se rechaza al arrancar.
+  const placeholders = placeholderIssues(limpio);
+  if (placeholders.length === 0) return parsed;
+  const previos = parsed.success ? [] : parsed.error.issues;
+  return { success: false as const, error: new z.ZodError([...previos, ...placeholders]) };
+}
+
+/** fork: F1-07 — marca de los valores de ejemplo en .env.example. */
+export const PLACEHOLDER_MARK = "REEMPLAZA_";
+
+function placeholderIssues(source: Record<string, unknown>): z.core.$ZodIssue[] {
+  return Object.keys(envSchema.shape)
+    .filter((k) => typeof source[k] === "string" && (source[k] as string).includes(PLACEHOLDER_MARK))
+    .map((k) => ({
+      code: "custom" as const,
+      path: [k],
+      message: `sigue con el valor de ejemplo (${PLACEHOLDER_MARK}…): genera uno real con \`pnpm init-env\``,
+      input: source[k],
+    }));
 }
 
 export function getEnv(): Env {

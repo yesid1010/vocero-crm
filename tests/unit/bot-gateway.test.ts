@@ -61,8 +61,10 @@ describe("requireBotKey: límites (autentica primero, cuenta después)", () => {
   function desde(ip: string, key?: string): Request {
     return new Request("http://localhost/api/bot/context", {
       headers: {
-        // Primer salto = el cliente; el resto lo agregan los proxies.
-        "x-forwarded-for": `${ip}, 10.0.0.2`,
+        // fork: F1-05 — el proxy de confianza AÑADE al final la IP de quien se
+        // le conectó; lo anterior lo escribe el cliente. Aquí el cliente manda
+        // basura y el proxy agrega la IP real.
+        "x-forwarded-for": `6.6.6.6, ${ip}`,
         ...(key ? { "x-api-key": key } : {}),
       },
     });

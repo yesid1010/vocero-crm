@@ -4,6 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { signUp } from "@/lib/auth/client";
+import { SETUP_TOKEN_HEADER } from "@/lib/setup-token-header";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -14,6 +15,9 @@ export default function RegisterPage() {
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  // fork: F1-06 — código de instalación (solo lo pide el primer registro
+  // cuando el operador definió SETUP_TOKEN).
+  const [setupToken, setSetupToken] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
@@ -21,10 +25,19 @@ export default function RegisterPage() {
     e.preventDefault();
     setError(null);
     setLoading(true);
-    const { error: err } = await signUp.email({ name, email, password });
+    const { error: err } = await signUp.email({
+      name,
+      email,
+      password,
+      fetchOptions: setupToken.trim()
+        ? { headers: { [SETUP_TOKEN_HEADER]: setupToken.trim() } }
+        : undefined,
+    });
     setLoading(false);
     if (err) {
-      if (err.status === 403) {
+      if (err.status === 403 && err.message?.includes("código de instalación")) {
+        setError(err.message);
+      } else if (err.status === 403) {
         setError(
           "El registro está cerrado: esta instancia ya tiene su organización. Pide acceso al propietario."
         );
@@ -82,6 +95,15 @@ export default function RegisterPage() {
               minLength={8}
               value={password}
               onChange={(e) => setPassword(e.target.value)}
+            />
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="setup-token">Código de instalación (si te lo dieron)</Label>
+            <Input
+              id="setup-token"
+              autoComplete="off"
+              value={setupToken}
+              onChange={(e) => setSetupToken(e.target.value)}
             />
           </div>
           {error && <p className="text-sm text-destructive">{error}</p>}
