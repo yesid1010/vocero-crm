@@ -11,6 +11,7 @@ import {
   resolveActiveOrganizationId,
 } from "@/server/auth/on-signup";
 import { isPublicSignupAllowed } from "@/server/auth/registration";
+import { checkFirstSignupToken } from "@/server/auth/setup-token";
 
 /**
  * Contexto interno del proceso: permite que el alta de cuentas de equipo
@@ -82,6 +83,18 @@ function createAuth() {
               message:
                 "El registro está cerrado: esta instancia ya tiene su organización",
             });
+          }
+          // fork: F1-06 — con SETUP_TOKEN, el primer dueño necesita el código.
+          if (!isInternalSignup()) {
+            const token = await checkFirstSignupToken(ctx.headers);
+            if (!token.ok) {
+              throw new APIError("FORBIDDEN", {
+                message:
+                  token.reason === "missing"
+                    ? "Esta instalación pide un código de instalación para el primer registro"
+                    : "El código de instalación no es válido",
+              });
+            }
           }
         }
       }),

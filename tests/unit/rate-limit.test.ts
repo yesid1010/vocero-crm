@@ -3,6 +3,7 @@ import {
   AUTH_RATE_LIMIT,
   checkRateLimit,
   clientIp,
+  trustedProxyHops,
   rateLimitKeys,
   resetRateLimit,
 } from "@/lib/rate-limit";
@@ -51,8 +52,35 @@ describe("rate limit por IP (FR-062: 10 / 10 min → 429)", () => {
 describe("clientIp: a quién frenar (jamás a quién autorizar)", () => {
   const h = (init: Record<string, string>) => new Headers(init);
 
-  it("el primer salto de x-forwarded-for es el cliente", () => {
-    expect(clientIp(h({ "x-forwarded-for": " 203.0.113.9 , 10.0.0.2" }))).toBe("203.0.113.9");
+  // fork: F1-05 — el salto que cuenta es el que añadió el proxy de confianza.
+  it("con un proxy de confianza, cuenta el último salto (lo añadió el proxy)", () => {
+    expect(clientIp(h({ "x-forwarded-for": " 203.0.113.9 , 10.0.0.2" }), 1)).toBe("10.0.0.2");
+  });
+
+  it("un x-forwarded-for falseado por el cliente no cambia la IP contada", () => {
+    const real = "198.51.100.20";
+    const intentos = ["1.1.1.1", "2.2.2.2", "3.3.3.3"].map((falsa) =>
+      clientIp(h({ "x-forwarded-for": `${falsa}, ${real}` }), 1)
+    );
+    expect(new Set(intentos)).toEqual(new Set([real]));
+  });
+
+  it("con dos proxies (Cloudflare → Traefik), cuenta el penúltimo", () => {
+    expect(
+      clientIp(h({ "x-forwarded-for": "6.6.6.6, 203.0.113.9, 172.70.1.1" }), 2)
+    ).toBe("203.0.113.9");
+  });
+
+  it("si hay menos saltos que proxies, usa el primero sin salirse", () => {
+    expect(clientIp(h({ "x-forwarded-for": "203.0.113.9" }), 3)).toBe("203.0.113.9");
+  });
+
+  it("TRUSTED_PROXY_HOPS: 1 por defecto, valores fuera de 1 a 5 se ignoran", () => {
+    expect(trustedProxyHops(undefined)).toBe(1);
+    expect(trustedProxyHops("2")).toBe(2);
+    expect(trustedProxyHops("0")).toBe(1);
+    expect(trustedProxyHops("9")).toBe(1);
+    expect(trustedProxyHops("abc")).toBe(1);
   });
 
   it("sin x-forwarded-for, x-real-ip; sin ninguno, 'local'", () => {

@@ -62,17 +62,42 @@ export function checkRateLimit(
 }
 
 /**
- * La IP del cliente para LIMITAR, jamás para autorizar: el primer salto de
- * `x-forwarded-for` (detrás de Traefik/Coolify o Caddy es el cliente real),
- * luego `x-real-ip`, y "local" sin proxy. Sin proxy delante, el cliente
- * puede falsearla: por eso solo decide a quién frenar.
+ * fork: F1-05 — cuántos proxies de confianza hay delante de la app.
+ *
+ * Cada proxy de confianza AÑADE al final de `x-forwarded-for` la IP de quien
+ * se le conectó; lo que venga antes lo escribió el cliente y puede ser falso.
+ * Con 1 (Caddy o Traefik/Coolify delante, el despliegue normal) la IP real es
+ * la última; con 2 (por ejemplo Cloudflare → Traefik → app), la penúltima.
+ * Se configura con TRUSTED_PROXY_HOPS (1 a 5, por defecto 1).
  */
-export function clientIp(headers: Headers | null | undefined): string {
-  return (
-    headers?.get("x-forwarded-for")?.split(",")[0]?.trim() ||
-    headers?.get("x-real-ip") ||
-    "local"
-  );
+export function trustedProxyHops(
+  raw: string | undefined = process.env.TRUSTED_PROXY_HOPS
+): number {
+  const n = Number.parseInt(raw ?? "", 10);
+  return Number.isInteger(n) && n >= 1 && n <= 5 ? n : 1;
+}
+
+/**
+ * La IP del cliente para LIMITAR, jamás para autorizar.
+ *
+ * fork: F1-05 — antes se tomaba el PRIMER salto de `x-forwarded-for`, que es
+ * justo el que escribe el cliente: falseándolo en cada petición se evadía el
+ * límite de intentos de login y de `/api/bot/*`. Ahora se toma el salto que
+ * añadió el proxy de confianza más externo (ver `trustedProxyHops`), luego
+ * `x-real-ip`, y "local" sin proxy.
+ */
+export function clientIp(
+  headers: Headers | null | undefined,
+  hops: number = trustedProxyHops()
+): string {
+  const saltos = (headers?.get("x-forwarded-for") ?? "")
+    .split(",")
+    .map((s) => s.trim())
+    .filter(Boolean);
+  if (saltos.length > 0) {
+    return saltos[Math.max(0, saltos.length - hops)]!;
+  }
+  return headers?.get("x-real-ip")?.trim() || "local";
 }
 
 /** Solo para tests. */
