@@ -192,6 +192,8 @@ export const contact = pgTable(
      * (`getOrCreateConversation`); después manda el interruptor de la Bandeja.
      */
     aiPaused: boolean("ai_paused").notNull().default(false),
+    // fork: 103 — el paciente pidió no recibir recordatorios (R8). NULL = sí recibe.
+    reminderOptOutAt: timestamp("reminder_opt_out_at"),
     archivedAt: timestamp("archived_at"),
     createdAt: timestamp("created_at").notNull().defaultNow(),
     updatedAt: timestamp("updated_at").notNull().defaultNow(),
@@ -947,6 +949,10 @@ export const booking = pgTable(
     /** Conversación del Laboratorio: jamás llama a un conector real. */
     isTest: boolean("is_test").notNull().default(false),
     notes: text("notes"),
+    // fork: 103 — confirmación del paciente (D5): la cita sigue `agendada` y
+    // ocupa agenda igual; esto solo dice que alguien la confirmó y cómo.
+    confirmedAt: timestamp("confirmed_at"),
+    confirmedVia: text("confirmed_via", { enum: ["paciente", "recepcion"] }),
     // fork: 102 — agenda multiprofesional. Todo NULL con AGENDA_PRO apagada.
     /** Quién atiende. La FK compuesta impide apuntar a otra organización. */
     professionalId: text("professional_id"),
@@ -1933,5 +1939,66 @@ export const serviceRoom = pgTable(
       columns: [t.roomId, t.organizationId],
       foreignColumns: [room.id, room.organizationId],
     }).onDelete("cascade"),
+  ]
+);
+
+// ─────────────────────────────────────────────────────────────────────────────
+// fork: 103 — Recordatorios de cita (RECORDATORIOS). specs/103-recordatorios
+// ─────────────────────────────────────────────────────────────────────────────
+
+/** Configuración de recordatorios: una fila por organización. */
+export const reminderSettings = pgTable(
+  "reminder_settings",
+  {
+    id: text("id").primaryKey(),
+    organizationId: text("organization_id")
+      .notNull()
+      .references(() => organization.id, { onDelete: "cascade" }),
+    enabled: boolean("enabled").notNull().default(false),
+    /** Plantilla de utilidad aprobada con los botones (R11). */
+    templateId: text("template_id").references(() => template.id, { onDelete: "set null" }),
+    send24h: boolean("send_24h").notNull().default(true),
+    send2h: boolean("send_2h").notNull().default(true),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+    updatedAt: timestamp("updated_at").notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex("reminder_settings_org_uq").on(t.organizationId)]
+);
+
+/**
+ * Un recordatorio programado. La clave única (booking, kind) es la que hace
+ * imposible enviar dos veces el mismo recordatorio (R5).
+ */
+export const bookingReminder = pgTable(
+  "booking_reminder",
+  {
+    id: text("id").primaryKey(),
+    organizationId: text("organization_id")
+      .notNull()
+      .references(() => organization.id, { onDelete: "cascade" }),
+    bookingId: text("booking_id")
+      .notNull()
+      .references(() => booking.id, { onDelete: "cascade" }),
+    kind: text("kind", { enum: ["24h", "2h"] }).notNull(),
+    /** Hora de envío ya ajustada a la ventana legal (R2). */
+    dueAt: timestamp("due_at").notNull(),
+    status: text("status", {
+      enum: ["pendiente", "enviando", "enviado", "fallido", "anulado", "omitido"],
+    })
+      .notNull()
+      .default("pendiente"),
+    attempts: integer("attempts").notNull().default(0),
+    leaseUntil: timestamp("lease_until"),
+    lastError: text("last_error"),
+    waMessageId: text("wa_message_id"),
+    sentAt: timestamp("sent_at"),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+    updatedAt: timestamp("updated_at").notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex("booking_reminder_booking_kind_uq").on(t.bookingId, t.kind),
+    index("booking_reminder_due_idx").on(t.status, t.dueAt),
+    index("booking_reminder_org_idx").on(t.organizationId, t.bookingId),
+    check("booking_reminder_attempts_nonneg", sql`${t.attempts} >= 0`),
   ]
 );

@@ -4,6 +4,19 @@ Cambios propios sobre Vocero CRM. Los del autor siguen en `CHANGELOG.md`.
 
 ## Sin publicar
 
+### Recordatorios de cita (spec 103, en curso)
+
+- **Spec aprobada** (F3-01): 24 h y 2 h antes, horario de la Ley 2300
+  (L–V 7–19, sáb 8–15, nunca domingos ni festivos), «Cambiar hora» al agente,
+  «Cancelar» libera el hueco.
+- **Confirmación** (F3-02): `booking.confirmed_at` / `confirmed_via` en vez de
+  un estado nuevo (no toca disponibilidad, restricciones ni Resultados). La
+  recepción la marca desde la vista por profesional (✓ en el bloque).
+- **Configuración** (F3-03): bandera `RECORDATORIOS`; Ajustes → Agenda →
+  Recordatorios (plantilla aprobada, 24 h / 2 h, guía para crearla en Meta).
+  Solo owner/admin. Migración 0040 (`reminder_settings`, `booking_reminder`,
+  `contact.reminder_opt_out_at`).
+
 ### Agenda multiprofesional (spec 102, en curso)
 
 - **Bandera `AGENDA_PRO`** (F2-02): requiere `AGENDA=on`; apagada por
@@ -87,7 +100,7 @@ Cambios propios sobre Vocero CRM. Los del autor siguen en `CHANGELOG.md`.
 - **Reactivar una cita sobre otra ya no da 500**: `markBookingStatus` traduce
   también el 23P01 a `slot_taken`.
 - **Pruebas contra Postgres real**: nuevo `pnpm test:db`
-  (`vitest.integration.config.ts`, carpeta `tests/integration/`), 107 casos,
+  (`vitest.integration.config.ts`, carpeta `tests/integration/`), 111 casos,
   incluida una carrera de 50 reservas simultáneas.
 
 ### Seguridad

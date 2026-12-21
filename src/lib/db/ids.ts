@@ -58,6 +58,9 @@ const prefixes = {
   professional: "pro",
   room: "unid",
   service: "svc",
+  // fork: 103 — recordatorios
+  reminderSettings: "rset",
+  bookingReminder: "rem",
 } as const;
 
 export type IdKind = keyof typeof prefixes;

@@ -281,6 +281,13 @@
       "when": 1797887773185,
       "tag": "0039_oferta_con_servicio",
       "breakpoints": true
+    },
+    {
+      "idx": 40,
+      "version": "7",
+      "when": 1797891408117,
+      "tag": "0040_recordatorios",
+      "breakpoints": true
     }
   ]
 }

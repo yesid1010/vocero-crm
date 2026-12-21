@@ -42,6 +42,9 @@ export const envSchema = z.object({
   // Requiere AGENDA=on. Apagada por defecto: la agenda funciona como siempre.
   // Ej.: AGENDA_PRO=on
   AGENDA_PRO: z.string().optional(),
+  // fork 103: recordatorios de cita por WhatsApp (plantilla aprobada, se
+  // cobran por mensaje). Requiere AGENDA=on. Ej.: RECORDATORIOS=on
+  RECORDATORIOS: z.string().optional(),
   // 016: atribucion de anuncios y reporte a la Conversions API de Meta.
   // Apagada por defecto: sin ella no se captura de que anuncio vino una
   // conversacion, no se le reporta nada a Meta y la superficie da 404.
