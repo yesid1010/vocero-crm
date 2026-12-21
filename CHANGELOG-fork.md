@@ -51,6 +51,15 @@ Cambios propios sobre Vocero CRM. Los del autor siguen en `CHANGELOG.md`.
   **Servicio por defecto** (`service.is_default`, migración 0038): si el
   agente no manda servicio se agenda ese, así Nea sin cambios sigue
   agendando. `agendaId` se acepta como alias de `professionalId`.
+- **Resultados por profesional** (F2-13): sección «Citas por profesional»
+  en Resultados con realizadas, inasistencias, canceladas, pendientes y
+  asistencia (con su base), desglosada por servicio. `GET /api/analytics/profesionales`.
+- **Arnés E2E** (F2-14): `pnpm test:e2e:agenda-pro` conduce la app real con
+  los mocks: WhatsApp entrante → el cerebro pregunta el servicio → ofrece
+  huecos de la duración correcta → reserva con profesional y unidad → la
+  recepción la ve y Resultados la cuenta. Con la bandera apagada, todo 404.
+- **Una cita realizada ya no se puede cancelar** desde la vista por
+  profesional; se puede corregir a «no asistió».
 - **Pantallas** (F2-11, F2-12): Ajustes → Agenda suma servicios (duración,
   limpieza, precio, por defecto, unidades permitidas), unidades y
   profesionales (color, especialidad, servicios, horario propio). Nueva vista
@@ -78,7 +87,7 @@ Cambios propios sobre Vocero CRM. Los del autor siguen en `CHANGELOG.md`.
 - **Reactivar una cita sobre otra ya no da 500**: `markBookingStatus` traduce
   también el 23P01 a `slot_taken`.
 - **Pruebas contra Postgres real**: nuevo `pnpm test:db`
-  (`vitest.integration.config.ts`, carpeta `tests/integration/`), 105 casos,
+  (`vitest.integration.config.ts`, carpeta `tests/integration/`), 107 casos,
   incluida una carrera de 50 reservas simultáneas.
 
 ### Seguridad
