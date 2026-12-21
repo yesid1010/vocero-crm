@@ -416,6 +416,12 @@ export async function sendTemplate(input: {
   conversationId: string;
   templateId: string;
   variables?: string[];
+  /**
+   * fork: 103 — payload de los botones de respuesta rápida, en orden (índice
+   * 0, 1, 2…). Meta lo devuelve en el webhook (`button.payload`) cuando el
+   * cliente toca el botón: así se sabe a qué recordatorio responde.
+   */
+  buttonPayloads?: string[];
 }): Promise<{ messageId: string }> {
   const db = getDb();
 
@@ -504,13 +510,24 @@ export async function sendTemplate(input: {
     template: {
       name: template.name,
       language: { code: template.language },
-      ...(variableCount > 0
+      ...(variableCount > 0 || input.buttonPayloads?.length
         ? {
             components: [
-              {
-                type: "body",
-                parameters: values.map((text) => ({ type: "text", text })),
-              },
+              ...(variableCount > 0
+                ? [
+                    {
+                      type: "body",
+                      parameters: values.map((text) => ({ type: "text", text })),
+                    },
+                  ]
+                : []),
+              // fork: 103 — un componente por botón de respuesta rápida.
+              ...(input.buttonPayloads ?? []).map((payload, index) => ({
+                type: "button",
+                sub_type: "quick_reply",
+                index: String(index),
+                parameters: [{ type: "payload", payload }],
+              })),
             ],
           }
         : {}),

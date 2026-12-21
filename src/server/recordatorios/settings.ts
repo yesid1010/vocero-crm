@@ -80,7 +80,7 @@ export async function confirmarCita(
   bookingId: string,
   via: "paciente" | "recepcion",
   now = new Date()
-): Promise<{ confirmedAt: Date }> {
+): Promise<{ confirmedAt: Date; nueva: boolean }> {
   const db = getDb();
   const [cita] = await db
     .select({ status: schema.booking.status, kind: schema.booking.kind, confirmedAt: schema.booking.confirmedAt })
@@ -91,10 +91,10 @@ export async function confirmarCita(
   if (cita.kind !== "session" || cita.status !== "agendada") {
     throw new RecordatoriosError("invalid", "Solo se confirma una cita agendada");
   }
-  if (cita.confirmedAt) return { confirmedAt: cita.confirmedAt };
+  if (cita.confirmedAt) return { confirmedAt: cita.confirmedAt, nueva: false };
   await db
     .update(schema.booking)
     .set({ confirmedAt: now, confirmedVia: via, updatedAt: now })
     .where(and(eq(schema.booking.id, bookingId), eq(schema.booking.organizationId, org), isNull(schema.booking.confirmedAt)));
-  return { confirmedAt: now };
+  return { confirmedAt: now, nueva: true };
 }
