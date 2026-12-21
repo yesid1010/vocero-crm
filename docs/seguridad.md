@@ -17,7 +17,7 @@ Revisión de código contra las diez categorías de OWASP Top 10 (2021), con evi
 | A07 Autenticación | ⚠️ medio | Sin MFA (Fase 6), sin verificación de correo |
 | A08 Integridad | ⚠️ medio | Firma de webhooks opcional |
 | A09 Registro y monitoreo | ⚠️ medio | Sin auditoría de accesos (Fase 6) ni alertas (Fase 8) |
-| A10 SSRF | ⚠️ bajo | `baseUrl` de IA acepta direcciones internas (solo owner/admin) |
+| A10 SSRF | ✅ corregido en el fork | Resolución DNS a IP privada no se detecta (límite conocido) |
 
 **Sin hallazgos altos abiertos que afecten a producción.**
 
@@ -83,7 +83,8 @@ Revisión de código contra las diez categorías de OWASP Top 10 (2021), con evi
 ### A10 · Falsificación de solicitudes del lado del servidor (SSRF)
 
 - La descarga de creativos de anuncios solo acepta dominios de Meta por HTTPS y revalida cada redirección.
-- **Abierto (bajo):** la `baseUrl` del proveedor de IA acepta `http://` y direcciones internas. Desde la spec 100 solo la puede cambiar un owner o admin, así que el riesgo queda acotado a cuentas de confianza. **Recomendación:** en producción, rechazar rangos privados y `localhost` (tarea nueva sugerida F1-12).
+- **Corregido (F1-12):** en producción, la `baseUrl` del proveedor de IA exige HTTPS y rechaza `localhost`, IP privadas, link-local (incluida la de metadatos de la nube), IPv6 locales y nombres sin punto (servicios de Docker). Se revisa al guardar y otra vez antes de usar una URL ya guardada (`src/server/ai/base-url-guard.ts`). Escape: `ALLOW_PRIVATE_AI_BASE_URL=true`.
+- **Límite conocido:** se revisa el nombre tal como se escribe; un dominio público que resuelve a una IP privada no se detecta.
 
 ## Pendientes que salen de esta revisión
 
@@ -94,5 +95,4 @@ Revisión de código contra las diez categorías de OWASP Top 10 (2021), con evi
 | Alertas operativas | Fase 8 (F8-11) |
 | CSP completa | Nueva tarea, antes de la Fase 5 |
 | `overrides` para dependencias de desarrollo y moderadas de producción | Nueva tarea, PR aparte |
-| Bloquear rangos privados en la `baseUrl` de IA | Nueva tarea F1-12 |
 | `META_APP_SECRET` obligatorio en producción | Fase 4, al activar Embedded Signup |

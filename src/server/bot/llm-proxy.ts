@@ -1,6 +1,7 @@
 import { apiRoot } from "@/lib/ai/presets";
 import { resolveAiProvider } from "@/lib/ai/provider";
 import { marcarEstadoPorRespuesta } from "@/server/ai/credentials";
+import { revisarBaseUrl } from "@/server/ai/base-url-guard";
 
 /**
  * 036 — El CRM piensa por el cerebro (`POST /api/bot/llm/{ruta}`).
@@ -49,6 +50,16 @@ export async function pensarPorElCerebro(input: {
     };
   }
   const { provider } = r;
+
+  // fork: F1-12 — una base URL guardada antes del guardia (o editada en la
+  // base) tampoco puede llevar al servidor a la red interna. La del entorno la
+  // pone el operador y es de confianza.
+  if (provider.source === "org") {
+    const veredicto = revisarBaseUrl(provider.baseUrl);
+    if (!veredicto.ok) {
+      return { ok: false, status: 422, code: "base_url_bloqueada", message: veredicto.motivo };
+    }
+  }
 
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), LLM_PROXY_TIMEOUT_MS);

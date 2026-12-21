@@ -16,6 +16,7 @@ import {
   getAiCredentialSecret,
   type AiCredentialPublic,
 } from "@/server/ai/credentials";
+import { revisarBaseUrl } from "@/server/ai/base-url-guard";
 
 /**
  * Ajustes → IA: lo que valida y lo que devuelve `/api/settings/ai`. Fuera del
@@ -28,6 +29,11 @@ const baseUrlSchema = z
   .url()
   .refine((u) => /^https?:\/\//i.test(u), {
     message: "La base URL debe empezar por http:// o https://",
+  })
+  // fork: F1-12 — en producción, solo HTTPS y hosts públicos (anti-SSRF).
+  .superRefine((u, ctx) => {
+    const veredicto = revisarBaseUrl(u);
+    if (!veredicto.ok) ctx.addIssue({ code: "custom", message: veredicto.motivo });
   });
 
 /**
