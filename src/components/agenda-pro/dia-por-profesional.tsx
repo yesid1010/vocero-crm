@@ -303,12 +303,25 @@ export function DiaPorProfesional({
                               c.status === "cancelada" && "line-through"
                             )}
                           >
-                            <span className="block font-semibold">
-                              {hhmm(ini)} {c.kind === "block" ? "Bloqueo" : (c.contactName ?? "Sin nombre")}
-                            </span>
-                            <span className="block truncate text-text-2">
-                              {[c.serviceName, c.roomName].filter(Boolean).join(" · ")}
-                            </span>
+                            {(() => {
+                              const titulo = `${hhmm(ini)} ${c.kind === "block" ? "Bloqueo" : (c.contactName ?? "Sin nombre")}`;
+                              const sub = [c.serviceName, c.roomName].filter(Boolean).join(" · ");
+                              // Una cita corta (≤ 30 min) no cabe en dos líneas: todo en una.
+                              if (pos.height < 3 * PX_POR_FILA) {
+                                return (
+                                  <span className="block truncate" title={sub ? `${titulo} · ${sub}` : titulo}>
+                                    <span className="font-semibold">{titulo}</span>
+                                    {sub && <span className="text-text-2"> · {sub}</span>}
+                                  </span>
+                                );
+                              }
+                              return (
+                                <>
+                                  <span className="block truncate font-semibold">{titulo}</span>
+                                  <span className="block truncate text-text-2">{sub}</span>
+                                </>
+                              );
+                            })()}
                           </button>
                         </div>
                       );
