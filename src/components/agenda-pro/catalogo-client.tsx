@@ -74,13 +74,21 @@ export function CatalogoAgendaPro({ puedeEditar }: { puedeEditar: boolean }) {
         )}
       </div>
 
+      {/* Fijo abajo: la sección es larga y un aviso arriba (sobre todo un
+          error) quedaba fuera de la vista de quien guarda más abajo. */}
       {aviso && (
-        <p
-          role="status"
-          className={cn("text-sm", aviso.tipo === "ok" ? "text-brand-text" : "text-destructive")}
+        <div
+          role={aviso.tipo === "error" ? "alert" : "status"}
+          className={cn(
+            "fixed bottom-4 right-4 z-40 flex max-w-sm items-start gap-3 rounded-md border bg-background px-4 py-3 text-sm shadow-lg",
+            aviso.tipo === "ok" ? "text-brand-text" : "border-destructive text-destructive"
+          )}
         >
-          {aviso.texto}
-        </p>
+          <span>{aviso.texto}</span>
+          <button type="button" onClick={() => setAviso(null)} className="text-text-3 hover:text-foreground" aria-label="Cerrar aviso">
+            ×
+          </button>
+        </div>
       )}
 
       <Servicios servicios={servicios} unidades={unidades} hacer={hacer} />
