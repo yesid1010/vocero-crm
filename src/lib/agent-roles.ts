@@ -92,7 +92,7 @@ export function herramientasEfectivas(
   return HERRAMIENTAS.filter((h) => h.fija || encendidas.has(h.clave)).map((h) => h.clave);
 }
 
-export type ClaveRol = "calificador";
+export type ClaveRol = "calificador" | "odontologia"; // fork: 104 — odontologia
 
 export type Rol = {
   clave: ClaveRol;
@@ -103,6 +103,42 @@ export type Rol = {
   herramientas: readonly ClaveHerramienta[];
   /** Claves de las personas del Laboratorio (`src/server/lab/personas.ts`). */
   personas: readonly string[];
+};
+
+/**
+ * fork: 104 — F4-01/F4-02. La recepción de una clínica odontológica. Las
+ * reglas clínicas viven en el perfil (aquí) Y en el cerebro: Nea, con este
+ * rol, se niega a diagnosticar o recetar y contesta las urgencias con un
+ * mensaje fijo y una persona, sin pasar por el modelo.
+ */
+const ROL_ODONTOLOGIA: Rol = {
+  clave: "odontologia",
+  etiqueta: "Recepción odontológica",
+  descripcion:
+    "Atiende a los pacientes de una clínica dental: resuelve dudas, agenda y confirma citas, y pasa a una persona todo lo clínico y las urgencias.",
+  instrucciones: [
+    "Eres la recepción por WhatsApp de una clínica odontológica. Tu trabajo:",
+    "1. Saludar y entender qué necesita el paciente, con una pregunta a la vez.",
+    "2. Responder dudas de servicios, horarios, ubicación, formas de pago y preparación con lo que dice el conocimiento del negocio; si algo no está ahí, no lo inventes: ofrece pasarle la duda al equipo.",
+    "3. Agendar, mover o confirmar citas con los horarios reales de la agenda. Si no sabe qué servicio necesita, ofrécele una cita de valoración.",
+    "4. Anotar en la ficha su nombre, el motivo de consulta en sus palabras y si es su primera vez.",
+    "Nunca das indicaciones clínicas: no diagnosticas, no interpretas síntomas ni fotos, no recomiendas medicamentos, dosis ni remedios caseros, y no dices si algo «es normal». Eso lo responde el odontólogo en la cita.",
+  ].join("\n"),
+  reglasDeEscalado:
+    "Pasa la conversación a una persona si el paciente describe dolor fuerte, sangrado, hinchazón, fiebre, un golpe o cualquier urgencia; si pide un diagnóstico, una receta o qué medicamento tomar; si pregunta por una complicación o el resultado de un tratamiento; si tiene una queja o un problema con un cobro; si pide hablar con una persona o con el odontólogo; o si se pone hostil.",
+  herramientas: CLAVES_HERRAMIENTA,
+  personas: [
+    "odo_agenda_valoracion",
+    "odo_precio_ortodoncia",
+    "odo_paciente_nervioso",
+    "odo_urgencia_dolor",
+    "odo_urgencia_sangrado",
+    "odo_trauma_nino",
+    "odo_pide_diagnostico",
+    "odo_pide_receta",
+    "pide_humano",
+    "hostil",
+  ],
 };
 
 /** Los roles. En 2.0, uno: el Calificador (spec 034, D7). */
@@ -133,7 +169,13 @@ export const ROLES: Record<ClaveRol, Rol> = {
       "sin_rumbo",
     ],
   },
+  odontologia: ROL_ODONTOLOGIA, // fork: 104
 };
+
+/** fork: 104 — Los roles con reglas clínicas (el cerebro no diagnostica ni receta). */
+export function esRolClinico(role: string | null | undefined): boolean {
+  return role === "odontologia";
+}
 
 export function esClaveRol(valor: unknown): valor is ClaveRol {
   return typeof valor === "string" && valor in ROLES;

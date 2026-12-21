@@ -5,6 +5,7 @@ import { useCargar } from "@/components/use-cargar";
 import Link from "next/link";
 import { Plus, Sparkles, Trash2 } from "lucide-react";
 import { BrainStatusCard } from "@/components/agent/brain-status-card";
+import { KitOdontologia } from "@/components/agent/fork-kit-odontologia";
 import { externalDown, type BrainStatusDto } from "@/lib/brain-status";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -17,6 +18,7 @@ import {
   HERRAMIENTAS,
   ROLES,
   type ClaveHerramienta,
+  type ClaveRol,
 } from "@/lib/agent-roles";
 
 type Profile = {
@@ -31,6 +33,8 @@ type Profile = {
   /** 034 */
   role: string;
   tools: ClaveHerramienta[];
+  /** fork: 104 */
+  urgencyPhone: string | null;
 };
 
 type KbEntry = {
@@ -97,15 +101,15 @@ export function AgentClient() {
     );
   }
 
-  async function cargarPreset() {
+  async function cargarPreset(clave: ClaveRol) {
     const ok = window.confirm(
-      `Cargar el rol «${ROLES.calificador.etiqueta}» reemplaza las instrucciones y las reglas de escalado, y enciende todas sus herramientas. ¿Continuar?`
+      `Cargar el rol «${ROLES[clave].etiqueta}» reemplaza las instrucciones y las reglas de escalado, y enciende todas sus herramientas. ¿Continuar?`
     );
     if (!ok) return;
     await fetch("/api/agent/profile/preset", {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ role: "calificador" }),
+      body: JSON.stringify({ role: clave }),
     }).catch(() => null);
     setSaved(true);
     setTimeout(() => setSaved(false), 2000);
@@ -217,8 +221,16 @@ export function AgentClient() {
           profile={profile}
           agendaEnabled={agendaEnabled}
           onTools={(tools) => void saveProfile({ tools })}
-          onPreset={() => void cargarPreset()}
+          onPreset={(clave) => void cargarPreset(clave)}
         />
+        {/* fork: 104 — teléfono de urgencias y kit (solo con el rol odontológico). */}
+        {profile.role === "odontologia" && (
+          <KitOdontologia
+            urgencyPhone={profile.urgencyPhone}
+            onSavePhone={(urgencyPhone) => saveProfile({ urgencyPhone })}
+            onAplicado={() => void refetch()}
+          />
+        )}
         <ProfileSection profile={profile} onSave={saveProfile} />
         <KbSection entries={entries} kbSize={kbSize} onChanged={() => void refetch()} />
       </div>
@@ -239,7 +251,7 @@ function RolSection({
   profile: Profile;
   agendaEnabled: boolean;
   onTools: (tools: ClaveHerramienta[]) => void;
-  onPreset: () => void;
+  onPreset: (clave: ClaveRol) => void;
 }) {
   const rol = ROLES[profile.role as keyof typeof ROLES] ?? ROLES.calificador;
   const visibles = HERRAMIENTAS.filter((h) => !h.agenda || agendaEnabled);
@@ -261,9 +273,14 @@ function RolSection({
             </CardTitle>
             <CardDescription>{rol.descripcion}</CardDescription>
           </div>
-          <Button variant="outline" size="sm" onClick={onPreset}>
-            Cargar el rol {rol.etiqueta}
-          </Button>
+          {/* fork: 104 — un botón por rol del catálogo. */}
+          <div className="flex flex-wrap gap-2">
+            {(Object.keys(ROLES) as ClaveRol[]).map((clave) => (
+              <Button key={clave} variant="outline" size="sm" onClick={() => onPreset(clave)}>
+                Cargar el rol {ROLES[clave].etiqueta}
+              </Button>
+            ))}
+          </div>
         </div>
       </CardHeader>
       <CardContent className="space-y-3">

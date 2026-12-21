@@ -394,6 +394,8 @@ export const conversation = pgTable(
         "manual_reply",
         // 075: el turno quedó sin contestar aunque se relanzó dos veces.
         "sin_respuesta",
+        // fork: 104 — urgencia de salud de un paciente (rol clínico).
+        "urgencia",
       ],
     }),
     lastInboundAt: timestamp("last_inbound_at"),
@@ -781,6 +783,11 @@ export const agentProfile = pgTable(
      * todas: lo que tiene una instalación que actualiza.
      */
     tools: jsonb("tools").$type<string[]>(),
+    /**
+     * fork: 104 — F4-02. Teléfono al que el paciente llama en una urgencia.
+     * Con un rol clínico, el cerebro lo da en el mensaje fijo de urgencia.
+     */
+    urgencyPhone: text("urgency_phone"),
     createdAt: timestamp("created_at").notNull().defaultNow(),
     updatedAt: timestamp("updated_at").notNull().defaultNow(),
   },

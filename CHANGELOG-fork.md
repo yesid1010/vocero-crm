@@ -4,6 +4,21 @@ Cambios propios sobre Vocero CRM. Los del autor siguen en `CHANGELOG.md`.
 
 ## Sin publicar
 
+### Kit odontológico y freno clínico (spec 104)
+
+- **Rol «Recepción odontológica»** (F4-01): instrucciones de recepción dental,
+  reglas de escalado (urgencias, diagnóstico, recetas, quejas) y 8 pacientes
+  simulados para el Laboratorio. La pantalla Agente ofrece cargar cada rol.
+- **Kit** (F4-01): conocimiento base sin precios ni consejos clínicos,
+  respuestas rápidas y, con AGENDA_PRO, 7 servicios con duración y tiempo de
+  esterilización. Botón en Agente, `POST /api/fork/kit-odontologia` y
+  `pnpm kit:odontologia`. Idempotente; devuelve lo que falta completar.
+- **Freno clínico** (F4-02): teléfono de urgencias en el perfil (migración
+  0042); el cerebro recibe `clinical` y `urgencyPhone`; motivo de traspaso
+  `urgencia`; el juez del Laboratorio marca rojo diagnosticar, recetar o no
+  escalar una urgencia. En Nea (fork): mensaje fijo + traspaso sin el modelo.
+- **E2E** CRM + Nea: `pnpm test:e2e:odontologia`, 15/15.
+
 ### Recordatorios de cita (spec 103, en curso)
 
 - **Spec aprobada** (F3-01): 24 h y 2 h antes, horario de la Ley 2300

@@ -21,6 +21,8 @@ export const HANDOFF_REASONS = [
    * decisión del agente (`modelo`).
    */
   "sin_respuesta",
+  /** fork: 104 — El paciente describió una urgencia de salud: atiéndelo ya. */
+  "urgencia",
 ] as const;
 
 export type HandoffReason = (typeof HANDOFF_REASONS)[number];

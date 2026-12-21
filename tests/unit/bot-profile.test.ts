@@ -36,6 +36,7 @@ function profileRow(overrides: Partial<AgentProfile> = {}): AgentProfile {
     id: "ap_1",
     organizationId: "org_1",
     reactivateAfterHours: null,
+    urgencyPhone: null, // fork: 104
     enabled: false,
     name: "Sofi",
     tone: "cálido y directo",
@@ -91,6 +92,8 @@ describe("serializeBotProfile", () => {
         greeting: "¡Hola! Soy Sofi 🦷",
         role: "calificador",
         tools: ["ficha", "etapa", "agendar", "reprogramar", "salida", "escalar"],
+        clinical: false, // fork: 104
+        urgencyPhone: null,
       },
       kb: "P: ¿Cuánto cuesta?\nR: $800.",
       resources: [],
@@ -173,5 +176,16 @@ describe("GET /api/bot/profile (ruta, DB fake)", () => {
     expect(body.profile.name).toBe("Sofi");
     expect(body.kb).toBe("P: ¿Cuánto?\nR: $800.");
     expect(body.resources).toEqual([]);
+  });
+});
+
+describe("fork: 104 — rol clínico y teléfono de urgencias en el perfil", () => {
+  it("con el rol odontológico viaja clinical=true y el teléfono", () => {
+    const out = serializeBotProfile(profileRow({ role: "odontologia", urgencyPhone: "+57 300 123 4567" }), []);
+    expect(out.profile.clinical).toBe(true);
+    expect(out.profile.urgencyPhone).toBe("+57 300 123 4567");
+  });
+  it("con otro rol, clinical=false", () => {
+    expect(serializeBotProfile(profileRow(), []).profile.clinical).toBe(false);
   });
 });
