@@ -4,6 +4,7 @@ import { apiError } from "@/lib/api";
 import { requireBotKey, resolveInstanceOrg } from "@/server/bot/auth";
 import { serializeBotProfile, type BotLlm } from "@/server/bot/profile";
 import { resolveAiProvider } from "@/lib/ai/provider";
+import { agendaParaCerebro, renderAgendaKb } from "@/server/agenda-pro/perfil";
 
 export const dynamic = "force-dynamic";
 
@@ -44,5 +45,20 @@ export async function GET(req: Request) {
   const ia = await resolveAiProvider(organizationId);
   const llm: BotLlm = ia.ok && ia.provider.model ? { path: "/api/bot/llm", model: ia.provider.model } : null;
 
-  return Response.json(serializeBotProfile(profile, kb, llm));
+  const payload = serializeBotProfile(profile, kb, llm);
+
+  // fork: 102 — F2-10. Con AGENDA_PRO, el agente conoce los servicios: por el
+  // conocimiento (lo lee cualquier cerebro) y en `agenda` (estructurado).
+  // Aditivo: sin la bandera la respuesta es idéntica a la de siempre.
+  const agenda = await agendaParaCerebro(organizationId);
+  if (agenda) {
+    const bloque = renderAgendaKb(agenda);
+    const kbConAgenda = !bloque
+      ? payload.kb
+      : kb.length === 0
+        ? bloque
+        : `${payload.kb}\n\n${bloque}`;
+    return Response.json({ ...payload, kb: kbConAgenda, agenda });
+  }
+  return Response.json(payload);
 }

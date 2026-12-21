@@ -14,9 +14,9 @@ import { candidatosDelDiaPro, disponibilidadPro, moverPro, reservarPro } from "@
  *
  * Mismo contrato que la agenda simple —mismo reparto por días, mismo `query`,
  * misma oferta registrada, mismos códigos— más tres cosas:
- *  - `serviceId` es obligatorio en modo multiprofesional: la duración sale del
- *    servicio. Sin él, 422 `service_required` con la lista de servicios para
- *    que el agente pregunte qué necesita el paciente.
+ *  - `serviceId`: la duración sale del servicio. Sin él se usa el servicio
+ *    por defecto de la clínica; si no hay, 422 `service_required` con la
+ *    lista de servicios para que el agente pregunte qué necesita el paciente.
  *  - `professionalId` opcional (D2). Sin él, cada hora trae el profesional que
  *    asigna el reparto R6.
  *  - Cada hueco trae `professionalId` y `professionalName`. Si el agente le
@@ -42,8 +42,27 @@ export async function serviciosActivos(organizationId: string) {
     .orderBy(asc(schema.service.name));
 }
 
+/**
+ * El servicio de la consulta: el que mandó el agente o, si no mandó ninguno,
+ * el servicio POR DEFECTO de la clínica (F2-10, p. ej. "Valoración"). Así un
+ * cerebro que todavía no conoce servicios sigue agendando. Sin servicio por
+ * defecto activo: 422 `service_required` con la lista para preguntar.
+ */
 async function exigirServicio(organizationId: string, serviceId: string | null | undefined): Promise<string> {
   if (serviceId) return serviceId;
+  const [porDefecto] = await getDb()
+    .select({ id: schema.service.id })
+    .from(schema.service)
+    .where(
+      scoped(
+        schema.service.organizationId,
+        organizationId,
+        eq(schema.service.isDefault, true),
+        eq(schema.service.active, true)
+      )
+    )
+    .limit(1);
+  if (porDefecto) return porDefecto.id;
   throw new ServicioRequerido(await serviciosActivos(organizationId));
 }
 

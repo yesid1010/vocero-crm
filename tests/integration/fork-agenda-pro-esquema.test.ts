@@ -352,6 +352,17 @@ describe("102 · integridad y borrado", () => {
     await room(o2, "Unidad 1"); // otra org: permitido
   });
 
+  it("un solo servicio por defecto por organización (migración 0038)", async () => {
+    const o = await org();
+    await sql`insert into service (id, organization_id, name, duration_minutes, is_default) values (${id("svc")}, ${o}, 'A', 30, true)`;
+    await expectPgError(
+      sql`insert into service (id, organization_id, name, duration_minutes, is_default) values (${id("svc")}, ${o}, 'B', 30, true)`,
+      "23505"
+    );
+    const o2 = await org();
+    await sql`insert into service (id, organization_id, name, duration_minutes, is_default) values (${id("svc")}, ${o2}, 'A', 30, true)`;
+  });
+
   it("un usuario solo puede ser un profesional por organización", async () => {
     const o = await org();
     const u = id("usr");
@@ -392,8 +403,10 @@ describe("102 · concurrencia", () => {
       const ok = results.filter((r) => r.status === "fulfilled");
       const fails = results.filter((r) => r.status === "rejected");
       expect(ok).toHaveLength(1);
+      // 23P01 = la EXCLUDE rechazó. 40P01 = Postgres abortó a una por
+      // interbloqueo al verificarla: también es un rechazo (la app reintenta).
       for (const f of fails) {
-        expect(pgCode((f as PromiseRejectedResult).reason)).toBe("23P01");
+        expect(["23P01", "40P01"]).toContain(pgCode((f as PromiseRejectedResult).reason));
       }
     } finally {
       await pool.end();

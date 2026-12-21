@@ -1,0 +1,2 @@
+ALTER TABLE "service" ADD COLUMN "is_default" boolean DEFAULT false NOT NULL;--> statement-breakpoint
+CREATE UNIQUE INDEX "service_org_default_uq" ON "service" USING btree ("organization_id") WHERE "service"."is_default" = true;

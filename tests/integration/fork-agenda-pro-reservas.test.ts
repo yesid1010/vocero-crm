@@ -217,22 +217,25 @@ describe("reservarPro", () => {
 describe("reservarPro — reintento ante choque (determinista)", () => {
   // Un trigger hace que el PRIMER INSERT falle con 23P01, como si otra
   // recepcionista hubiera ganado el hueco entre el cálculo y el INSERT. La
-  // secuencia no se deshace con el rollback de la sentencia, así que solo el
-  // primer intento falla. El servicio debe recalcular y reintentar en vez de
+  // secuencia no se deshace con el rollback de la sentencia, así que solo un
+  // intento de cada dos falla. El servicio debe recalcular y reintentar en vez de
   // responder "ocupado" de inmediato.
   beforeAll(async () => {
     await sql.unsafe(`
       create sequence if not exists prueba_carrera_seq;
       create or replace function prueba_carrera() returns trigger language plpgsql as $$
       begin
-        if nextval('prueba_carrera_seq') = 1 then
+        if nextval('prueba_carrera_seq') % 2 = 1 then
+          if new.notes = 'forzar-deadlock' then
+            raise exception 'interbloqueo simulado' using errcode = '40P01';
+          end if;
           raise exception 'choque simulado' using errcode = '23P01';
         end if;
         return new;
       end $$;
       drop trigger if exists prueba_carrera on booking;
       create trigger prueba_carrera before insert on booking
-        for each row when (new.notes = 'forzar-carrera') execute function prueba_carrera();
+        for each row when (new.notes in ('forzar-carrera', 'forzar-deadlock')) execute function prueba_carrera();
     `);
   });
   afterAll(async () => {
@@ -248,6 +251,12 @@ describe("reservarPro — reintento ante choque (determinista)", () => {
     expect(r.booking.scheduledAt.toISOString()).toBe(H("09:00"));
     const [n] = await sql`select count(*)::int as n from booking where organization_id = ${c.org}`;
     expect(n!.n).toBe(1);
+  });
+
+  it("un interbloqueo (40P01) tampoco llega al usuario como error: reintenta", async () => {
+    const c = await clinica();
+    const r = await reservar(c, H("10:00"), { notes: "forzar-deadlock" });
+    expect(r.booking.scheduledAt.toISOString()).toBe(H("10:00"));
   });
 });
 

@@ -267,6 +267,13 @@
       "when": 1797882023532,
       "tag": "0037_agenda_multiprofesional",
       "breakpoints": true
+    },
+    {
+      "idx": 38,
+      "version": "7",
+      "when": 1797886850574,
+      "tag": "0038_servicio_por_defecto",
+      "breakpoints": true
     }
   ]
 }

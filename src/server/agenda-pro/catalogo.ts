@@ -74,16 +74,28 @@ export const editarProfesionalSchema = crearProfesionalSchema.partial().extend({
 export const crearUnidadSchema = z.object({ name: nombre(80) });
 export const editarUnidadSchema = crearUnidadSchema.partial().extend({ active: z.boolean().optional() });
 
-export const crearServicioSchema = z.object({
+/**
+ * Campos del servicio SIN valores por defecto. Importa: en Zod 4 un `.default()`
+ * sigue aplicando dentro de `.partial()`, así que si el esquema de edición
+ * heredara los defaults, un PATCH que solo cambia el nombre reescribiría en
+ * silencio `bufferMinutes`, `requiresRoom` e `isDefault`.
+ */
+const servicioCampos = z.object({
   name: nombre(120),
   durationMinutes: z.number().int().min(5).max(480).refine((n) => n % 5 === 0, "múltiplo de 5"),
-  bufferMinutes: z.number().int().min(0).max(120).default(0),
-  requiresRoom: z.boolean().default(true),
+  bufferMinutes: z.number().int().min(0).max(120),
+  requiresRoom: z.boolean(),
   priceCents: z.number().int().min(0).nullish(),
+  /** El que se agenda si el agente no dice cuál (F2-10). Marcar uno desmarca el anterior. */
+  isDefault: z.boolean(),
 });
-export const editarServicioSchema = crearServicioSchema
-  .partial()
-  .extend({ active: z.boolean().optional() });
+
+export const crearServicioSchema = servicioCampos.extend({
+  bufferMinutes: servicioCampos.shape.bufferMinutes.default(0),
+  requiresRoom: servicioCampos.shape.requiresRoom.default(true),
+  isDefault: servicioCampos.shape.isDefault.default(false),
+});
+export const editarServicioSchema = servicioCampos.partial().extend({ active: z.boolean().optional() });
 
 export const idsSchema = z.object({ ids: z.array(z.string().min(1)).max(200) });
 
@@ -364,42 +376,60 @@ async function obtenerServicio(org: string, id: string) {
 
 export async function crearServicio(org: string, data: z.infer<typeof crearServicioSchema>) {
   try {
-    const [s] = await getDb()
-      .insert(schema.service)
-      .values({
-        id: newId("service"),
-        organizationId: org,
-        name: data.name,
-        durationMinutes: data.durationMinutes,
-        bufferMinutes: data.bufferMinutes,
-        requiresRoom: data.requiresRoom,
-        priceCents: data.priceCents ?? null,
-      })
-      .returning();
-    return s!;
+    return await getDb().transaction(async (tx) => {
+      if (data.isDefault) await desmarcarPorDefecto(tx, org);
+      const [s] = await tx
+        .insert(schema.service)
+        .values({
+          id: newId("service"),
+          organizationId: org,
+          name: data.name,
+          durationMinutes: data.durationMinutes,
+          bufferMinutes: data.bufferMinutes,
+          requiresRoom: data.requiresRoom,
+          priceCents: data.priceCents ?? null,
+          isDefault: data.isDefault,
+        })
+        .returning();
+      return s!;
+    });
   } catch (err) {
     traducirUnico(err, "un servicio");
   }
+}
+
+type Tx = Parameters<Parameters<ReturnType<typeof getDb>["transaction"]>[0]>[0];
+
+/** Solo puede haber un servicio por defecto: se desmarca el anterior en la misma transacción. */
+async function desmarcarPorDefecto(tx: Tx, org: string): Promise<void> {
+  await tx
+    .update(schema.service)
+    .set({ isDefault: false, updatedAt: ahora() })
+    .where(scoped(schema.service.organizationId, org, eq(schema.service.isDefault, true)));
 }
 
 /** Cambiar la duración NO toca citas ya creadas (R1): cada cita copió la suya. */
 export async function editarServicio(org: string, id: string, data: z.infer<typeof editarServicioSchema>) {
   await obtenerServicio(org, id);
   try {
-    const [s] = await getDb()
-      .update(schema.service)
-      .set({
-        ...(data.name !== undefined && { name: data.name }),
-        ...(data.durationMinutes !== undefined && { durationMinutes: data.durationMinutes }),
-        ...(data.bufferMinutes !== undefined && { bufferMinutes: data.bufferMinutes }),
-        ...(data.requiresRoom !== undefined && { requiresRoom: data.requiresRoom }),
-        ...(data.priceCents !== undefined && { priceCents: data.priceCents }),
-        ...(data.active !== undefined && { active: data.active }),
-        updatedAt: ahora(),
-      })
-      .where(scoped(schema.service.organizationId, org, eq(schema.service.id, id)))
-      .returning();
-    return s!;
+    return await getDb().transaction(async (tx) => {
+      if (data.isDefault === true) await desmarcarPorDefecto(tx, org);
+      const [s] = await tx
+        .update(schema.service)
+        .set({
+          ...(data.name !== undefined && { name: data.name }),
+          ...(data.durationMinutes !== undefined && { durationMinutes: data.durationMinutes }),
+          ...(data.bufferMinutes !== undefined && { bufferMinutes: data.bufferMinutes }),
+          ...(data.requiresRoom !== undefined && { requiresRoom: data.requiresRoom }),
+          ...(data.priceCents !== undefined && { priceCents: data.priceCents }),
+          ...(data.isDefault !== undefined && { isDefault: data.isDefault }),
+          ...(data.active !== undefined && { active: data.active }),
+          updatedAt: ahora(),
+        })
+        .where(scoped(schema.service.organizationId, org, eq(schema.service.id, id)))
+        .returning();
+      return s!;
+    });
   } catch (err) {
     traducirUnico(err, "un servicio");
   }

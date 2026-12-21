@@ -64,17 +64,32 @@ trabaja. El horario efectivo es la intersección con el de la clínica (R4).
 Mismo contrato que la agenda simple (`docs/openapi.json`), con estos agregados
 cuando `AGENDA_PRO` está encendida:
 
-1. **Preguntar el servicio primero.** `GET /api/bot/availability` sin
-   `serviceId` responde **422** `service_required` con `services` (id, nombre,
-   duración): el agente le pregunta al paciente qué necesita y vuelve a pedir.
-2. **Pedir horarios por servicio**: `?conversationId=…&serviceId=…`
-   (+ `professionalId` si el paciente pidió a alguien). Cada hueco trae
+1. **Conocer los servicios.** `GET /api/bot/profile` agrega al conocimiento
+   (`kb`) la sección «Servicios que se agendan» (duración, precio, quién
+   atiende) y la instrucción de preguntar el servicio antes de ofrecer horas.
+   El bloque `agenda` trae lo mismo con ids.
+2. **Servicio por defecto.** Si el agente no manda `serviceId`, se usa el
+   servicio marcado como por defecto (`isDefault`, p. ej. «Valoración»). Así
+   un cerebro que todavía no conoce servicios —Nea tal como está hoy— sigue
+   agendando. Sin servicio por defecto activo: **422** `service_required` con
+   `services` para que el agente pregunte.
+3. **Pedir horarios por servicio**: `?conversationId=…&serviceId=…`
+   (+ `professionalId` —o `agendaId`, el nombre que usa Nea— si el paciente
+   pidió a alguien). Cada hueco trae
    `professionalId` y `professionalName`.
-3. **Reservar** con `POST /api/bot/bookings` mandando el mismo `serviceId` y,
+4. **Reservar** con `POST /api/bot/bookings` mandando el mismo `serviceId` y,
    si se le nombró el profesional al paciente, el `professionalId` del hueco:
    así la cita queda con ESA persona. Sin él, se asigna por reparto.
-4. **Mover** con `PATCH /api/bot/bookings`; conserva el profesional salvo que
+5. **Mover** con `PATCH /api/bot/bookings`; conserva el profesional salvo que
    se mande otro `professionalId`. Igual que siempre, solo a una hora ofrecida.
 
 Con `AGENDA_PRO` apagada, `serviceId` y `professionalId` se ignoran: los
 cerebros que ya existen siguen funcionando sin cambios.
+
+### Límite actual con Nea
+
+Nea (`kevinrivm/nea-agent`) en modo raíz todavía no manda `serviceId` ni el
+profesional al CRM: con `AGENDA_PRO` agenda siempre el **servicio por
+defecto** con el profesional que asigna el reparto, y sí sabe responder sobre
+servicios y precios por el conocimiento. Para que agende cualquier servicio y
+con el profesional que pida el paciente hay que adaptar Nea (tarea del plan).
