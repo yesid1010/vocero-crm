@@ -11,6 +11,7 @@ import path from "node:path";
 export default defineConfig({
   test: {
     include: ["tests/integration/**/*.test.ts"],
+    setupFiles: ["tests/integration/setup.ts"],
     environment: "node",
     // Las pruebas de concurrencia abren varias conexiones: sin paralelismo
     // entre archivos para que no se pisen los pools.

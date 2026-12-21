@@ -21,8 +21,16 @@ Cambios propios sobre Vocero CRM. Los del autor siguen en `CHANGELOG.md`.
 - **Modo simple intacto**: el índice único original queda solo para citas sin
   profesional; con `AGENDA_PRO` apagada todo funciona como antes. La migración
   es aditiva y tolera datos existentes.
+- **Activar sin perder citas** (F2-05): `pnpm agenda-pro:activar` crea el
+  profesional por defecto y le asigna las citas existentes. Idempotente,
+  segura ante ejecuciones simultáneas, y reporta (sin borrar) las citas viejas
+  que se cruzan.
+- **Motor de disponibilidad** (F2-06): `src/server/agenda-pro/disponibilidad.ts`,
+  función pura. Horario del profesional ∩ clínica, duración y esterilización
+  del servicio, citas, bloqueos por profesional y de clínica, unidad libre y
+  reparto cuando el paciente no elige profesional. 26 pruebas unitarias.
 - **Pruebas contra Postgres real**: nuevo `pnpm test:db`
-  (`vitest.integration.config.ts`, carpeta `tests/integration/`), 26 casos,
+  (`vitest.integration.config.ts`, carpeta `tests/integration/`), 34 casos,
   incluida una carrera de 50 reservas simultáneas.
 
 ### Seguridad
