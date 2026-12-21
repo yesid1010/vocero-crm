@@ -414,7 +414,6 @@ function EditorProfesional({ p, color, servicios, hacer }: { p: Profesional; col
   const [datos, setDatos] = useState({ name: p.name, specialty: p.specialty ?? "", color });
   const [propio, setPropio] = useState(p.weeklyHours !== null);
   const [horario, setHorario] = useState<WeeklyHours>(p.weeklyHours ?? {});
-  const [svcIds, setSvcIds] = useState<string[]>(p.serviceIds);
 
   function franja(dia: DayKey, i: number, campo: "start" | "end", valor: string) {
     const lista = [...(horario[dia] ?? [])];
@@ -431,7 +430,7 @@ function EditorProfesional({ p, color, servicios, hacer }: { p: Profesional; col
         </div>
         <div className="space-y-1.5">
           <Label htmlFor={`ps-${p.id}`}>Especialidad</Label>
-          <Input id={`ps-${p.id}`} value={datos.specialty} onChange={(e) => setDatos({ ...datos, specialty: e.target.value })} placeholder="Endodoncia" />
+          <Input id={`ps-${p.id}`} value={datos.specialty} onChange={(e) => setDatos({ ...datos, specialty: e.target.value })} placeholder="Ej.: Endodoncia" />
         </div>
         <div className="space-y-1.5">
           <Label htmlFor={`pc-${p.id}`}>Color</Label>
@@ -456,34 +455,39 @@ function EditorProfesional({ p, color, servicios, hacer }: { p: Profesional; col
 
       <div className="space-y-1.5">
         <p className="text-sm font-semibold">Servicios que atiende</p>
+        <p className="text-xs text-text-3">Se guarda al marcar o desmarcar.</p>
         <div className="flex flex-wrap gap-1.5">
           {servicios.filter((s) => s.active).map((s) => {
-            const marcado = svcIds.includes(s.id);
+            const marcado = p.serviceIds.includes(s.id);
             return (
               <button
                 key={s.id}
                 type="button"
                 aria-pressed={marcado}
-                onClick={() => setSvcIds(marcado ? svcIds.filter((x) => x !== s.id) : [...svcIds, s.id])}
+                onClick={() =>
+                  hacer(
+                    () =>
+                      pedir(`/api/agenda-pro/professionals/${p.id}/services`, {
+                        method: "PUT",
+                        body: { ids: marcado ? p.serviceIds.filter((x) => x !== s.id) : [...p.serviceIds, s.id] },
+                      }),
+                    marcado ? `${s.name} quitado` : `${s.name} asignado`
+                  )
+                }
                 className={cn(
                   "rounded-full border px-2.5 py-0.5 text-xs",
                   marcado ? "border-brand bg-brand-tint text-brand-text" : "border-border text-text-2 hover:bg-accent"
                 )}
               >
+                {marcado ? "✓ " : ""}
                 {s.name}
               </button>
             );
           })}
+          {servicios.filter((s) => s.active).length === 0 && (
+            <span className="text-xs text-text-3">Primero crea un servicio arriba.</span>
+          )}
         </div>
-        <Button
-          size="sm"
-          variant="outline"
-          onClick={() =>
-            hacer(() => pedir(`/api/agenda-pro/professionals/${p.id}/services`, { method: "PUT", body: { ids: svcIds } }), "Servicios guardados")
-          }
-        >
-          Guardar servicios
-        </Button>
       </div>
 
       <div className="space-y-2">
