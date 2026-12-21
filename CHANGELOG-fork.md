@@ -29,8 +29,17 @@ Cambios propios sobre Vocero CRM. Los del autor siguen en `CHANGELOG.md`.
   función pura. Horario del profesional ∩ clínica, duración y esterilización
   del servicio, citas, bloqueos por profesional y de clínica, unidad libre y
   reparto cuando el paciente no elige profesional. 26 pruebas unitarias.
+- **Reservar, mover y cancelar** (F2-07): `src/server/agenda-pro/reservas.ts`.
+  Valida que el profesional preste el servicio, el horario y el sillón;
+  conserva la regla "solo se reserva lo ofrecido" del agente; ante un choque
+  en la base recalcula y reintenta (puede quedar otro sillón u otro
+  profesional) antes de responder `slot_taken` (409) con alternativas. Mover
+  es un solo UPDATE: si falla, la cita queda intacta, conserva su duración
+  original y prefiere su sillón actual.
+- **Reactivar una cita sobre otra ya no da 500**: `markBookingStatus` traduce
+  también el 23P01 a `slot_taken`.
 - **Pruebas contra Postgres real**: nuevo `pnpm test:db`
-  (`vitest.integration.config.ts`, carpeta `tests/integration/`), 34 casos,
+  (`vitest.integration.config.ts`, carpeta `tests/integration/`), 54 casos,
   incluida una carrera de 50 reservas simultáneas.
 
 ### Seguridad
