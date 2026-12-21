@@ -58,3 +58,23 @@ trabaja. El horario efectivo es la intersección con el de la clínica (R4).
   otra organización aunque el código falle.
 - Choques imposibles en la base: restricciones `EXCLUDE` por profesional y por
   unidad (migración 0037).
+
+## El agente (cerebro) con agenda multiprofesional
+
+Mismo contrato que la agenda simple (`docs/openapi.json`), con estos agregados
+cuando `AGENDA_PRO` está encendida:
+
+1. **Preguntar el servicio primero.** `GET /api/bot/availability` sin
+   `serviceId` responde **422** `service_required` con `services` (id, nombre,
+   duración): el agente le pregunta al paciente qué necesita y vuelve a pedir.
+2. **Pedir horarios por servicio**: `?conversationId=…&serviceId=…`
+   (+ `professionalId` si el paciente pidió a alguien). Cada hueco trae
+   `professionalId` y `professionalName`.
+3. **Reservar** con `POST /api/bot/bookings` mandando el mismo `serviceId` y,
+   si se le nombró el profesional al paciente, el `professionalId` del hueco:
+   así la cita queda con ESA persona. Sin él, se asigna por reparto.
+4. **Mover** con `PATCH /api/bot/bookings`; conserva el profesional salvo que
+   se mande otro `professionalId`. Igual que siempre, solo a una hora ofrecida.
+
+Con `AGENDA_PRO` apagada, `serviceId` y `professionalId` se ignoran: los
+cerebros que ya existen siguen funcionando sin cambios.

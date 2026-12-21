@@ -40,6 +40,11 @@ Cambios propios sobre Vocero CRM. Los del autor siguen en `CHANGELOG.md`.
   unidades y servicios, y sus asignaciones. Ver todo el equipo, cambiar solo
   owner/admin; el propio profesional vinculado puede cambiar SU horario.
   Documentada en `docs/agenda-pro.md`.
+- **El agente agenda por servicio** (F2-09): `/api/bot/availability` y
+  `/api/bot/bookings` aceptan `serviceId` y `professionalId`. Con
+  `AGENDA_PRO`, sin servicio responde 422 `service_required` con la lista de
+  servicios; cada hueco trae el profesional. Sin `AGENDA_PRO` el contrato es
+  idéntico al de siempre. `docs/openapi.json` actualizado.
 - **Seguridad**: `PUT /api/calendar/settings` (horario y conector de la
   agenda) ahora exige owner/admin; antes lo podía cambiar cualquier miembro.
   La prueba de regresión de permisos ahora vigila también la agenda y el
@@ -47,7 +52,7 @@ Cambios propios sobre Vocero CRM. Los del autor siguen en `CHANGELOG.md`.
 - **Reactivar una cita sobre otra ya no da 500**: `markBookingStatus` traduce
   también el 23P01 a `slot_taken`.
 - **Pruebas contra Postgres real**: nuevo `pnpm test:db`
-  (`vitest.integration.config.ts`, carpeta `tests/integration/`), 72 casos,
+  (`vitest.integration.config.ts`, carpeta `tests/integration/`), 83 casos,
   incluida una carrera de 50 reservas simultáneas.
 
 ### Seguridad
