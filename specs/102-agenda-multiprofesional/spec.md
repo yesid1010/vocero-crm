@@ -99,6 +99,8 @@ bloquear a los demás.
 | R8 · Estados | Se conservan `agendada / realizada / no_show / cancelada`. Solo `agendada` y `realizada` ocupan agenda. |
 | R9 · Profesional inactivo | Desactivar a un profesional no borra sus citas; deja de aparecer en huecos nuevos. Si tiene citas futuras, la UI avisa cuántas antes de desactivar. |
 | R10 · Bandera apagada | Sin `AGENDA_PRO`, las columnas nuevas quedan nulas y todo funciona como la spec 015. |
+| R11 · Activación | Al encender `AGENDA_PRO` se corre una vez `pnpm agenda-pro:activar`: crea "Profesional principal" (si no hay profesionales) y le asigna las citas existentes en orden cronológico. Los bloqueos sin profesional siguen siendo de la clínica. Una cita vieja que se cruce con otra queda sin profesional y se reporta, nunca se borra ni se cancela. Idempotente y serializada por organización. |
+| R12 · Fin de jornada | La CITA debe terminar antes del cierre; el buffer de esterilización puede caer después. |
 
 ## Modelo de datos
 
