@@ -41,8 +41,23 @@ Para que traer versiones del autor no genere conflictos:
 docker compose -f docker-compose.dev.yml -f docker-compose.dev.local.yml up -d postgres
 ```
 
+## Pruebas contra Postgres real
+
+Las restricciones de la base (anti-choques, FKs entre organizaciones) solo se
+prueban con Postgres de verdad. Van aparte de `pnpm test` y usan una base de
+PRUEBA, nunca la de desarrollo con datos:
+
+```bash
+docker compose -f docker-compose.dev.yml -f docker-compose.dev.local.yml exec postgres \
+  psql -U postgres -c "create database vocero_test"   # solo la primera vez
+DATABASE_URL=postgresql://postgres:postgres@127.0.0.1:55432/vocero_test pnpm db:migrate
+TEST_DATABASE_URL=postgresql://postgres:postgres@127.0.0.1:55432/vocero_test pnpm test:db
+```
+
+Correrlas antes de cada PR que toque `src/lib/db/schema.ts` o `drizzle/`.
+
 ## Ramas y PR
 
-- `main` protegida: solo entra por pull request con la CI en verde.
+- `main` protegida: solo entra por pull request (sin CI de pago: el hook `pre-push` local es la compuerta).
 - Una rama por tarea del plan: `f1-02-permisos-ajustes`, `f2-04-exclusion-reservas`, etc.
 - Cada PR cumple la Definition of Done del plan de trabajo.

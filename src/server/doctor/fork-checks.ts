@@ -4,6 +4,7 @@
 // producción debe verlos: sin META_APP_SECRET la única protección del webhook
 // es el token de la URL, y sin SETUP_TOKEN el primer registro queda abierto.
 import type { CheckResult } from "@/server/doctor/checks";
+import { parseAgendaFlag } from "@/server/agenda/flag";
 
 export function checkSecurityHardening(
   source: Record<string, string | undefined>
@@ -35,4 +36,25 @@ export function checkSecurityHardening(
   }
 
   return out;
+}
+
+// fork: 102 — F2-02. `AGENDA_PRO` sin `AGENDA` no enciende nada: avisarlo.
+export function checkAgendaPro(
+  source: Record<string, string | undefined>
+): CheckResult[] {
+  const on = (k: string) => parseAgendaFlag(source[k]);
+  if (!on("AGENDA_PRO")) {
+    return [{ status: "skip", label: "AGENDA_PRO", detail: "agenda multiprofesional apagada" }];
+  }
+  if (!on("AGENDA")) {
+    return [
+      {
+        status: "warn",
+        label: "AGENDA_PRO",
+        detail: "está encendida pero AGENDA no: la agenda multiprofesional queda apagada",
+        fix: "agrega AGENDA=on o quita AGENDA_PRO",
+      },
+    ];
+  }
+  return [{ status: "ok", label: "AGENDA_PRO", detail: "agenda multiprofesional encendida" }];
 }

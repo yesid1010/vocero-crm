@@ -1,10 +1,12 @@
 import {
   boolean,
   check,
+  foreignKey,
   index,
   integer,
   jsonb,
   pgTable,
+  primaryKey,
   text,
   timestamp,
   uniqueIndex,
@@ -945,10 +947,55 @@ export const booking = pgTable(
     /** Conversación del Laboratorio: jamás llama a un conector real. */
     isTest: boolean("is_test").notNull().default(false),
     notes: text("notes"),
+    // fork: 102 — agenda multiprofesional. Todo NULL con AGENDA_PRO apagada.
+    /** Quién atiende. La FK compuesta impide apuntar a otra organización. */
+    professionalId: text("professional_id"),
+    /** Qué se hace; de aquí salió la duración (copiada, R1). */
+    serviceId: text("service_id"),
+    /** Unidad/sillón ocupado; null si el servicio no lo requiere. */
+    roomId: text("room_id"),
+    /** Esterilización/limpieza tras la cita, copiada del servicio (R2). */
+    bufferMinutes: integer("buffer_minutes").notNull().default(0),
+    /**
+     * Fin de la ocupación real (cita + buffer). Generada por Postgres para que
+     * las restricciones EXCLUDE y las consultas de ocupado usen la misma
+     * cuenta y no pueda desincronizarse desde el código.
+     */
+    occupiedUntil: timestamp("occupied_until").generatedAlwaysAs(
+      sql`scheduled_at + make_interval(mins => duration_minutes + buffer_minutes)`
+    ),
     createdAt: timestamp("created_at").notNull().defaultNow(),
     updatedAt: timestamp("updated_at").notNull().defaultNow(),
   },
   (t) => [
+    // fork: 102 — FKs compuestas con la organización (aislamiento en la base).
+    // NO ACTION (no RESTRICT): se verifica al final de la sentencia, así
+    // borrar la organización (cascada a citas y profesionales) no choca; borrar
+    // un profesional con citas sí falla (R9: se desactiva, no se borra).
+    foreignKey({
+      name: "booking_professional_org_fk",
+      columns: [t.professionalId, t.organizationId],
+      foreignColumns: [professional.id, professional.organizationId],
+    }).onDelete("no action"),
+    foreignKey({
+      name: "booking_service_org_fk",
+      columns: [t.serviceId, t.organizationId],
+      foreignColumns: [service.id, service.organizationId],
+    }).onDelete("no action"),
+    foreignKey({
+      name: "booking_room_org_fk",
+      columns: [t.roomId, t.organizationId],
+      foreignColumns: [room.id, room.organizationId],
+    }).onDelete("no action"),
+    check(
+      "booking_buffer_range",
+      sql`${t.bufferMinutes} between 0 and 120`
+    ),
+    index("booking_org_professional_when_idx").on(
+      t.organizationId,
+      t.professionalId,
+      t.scheduledAt
+    ),
     index("booking_org_when_idx").on(t.organizationId, t.scheduledAt),
     index("booking_org_status_idx").on(t.organizationId, t.status),
     /**
@@ -962,7 +1009,9 @@ export const booking = pgTable(
     uniqueIndex("booking_org_active_slot_uq")
       .on(t.organizationId, t.scheduledAt)
       .where(
-        sql`${t.status} in ('agendada','realizada') and ${t.isTest} = false`
+        // fork: 102 — solo el modo simple (sin profesional). En modo PRO
+        // los choques los cierran las EXCLUDE de la migración 0037.
+        sql`${t.status} in ('agendada','realizada') and ${t.isTest} = false and ${t.professionalId} is null`
       ),
   ]
 );
@@ -1722,5 +1771,153 @@ export const messageReaction = pgTable(
   (t) => [
     uniqueIndex("message_reaction_message_actor_uq").on(t.messageId, t.actor),
     index("message_reaction_conv_idx").on(t.organizationId, t.conversationId),
+  ]
+);
+
+// ─────────────────────────────────────────────────────────────────────────────
+// fork: 102 — Agenda multiprofesional (AGENDA_PRO). specs/102-agenda-multiprofesional
+//
+// Cada tabla expone UNIQUE (id, organization_id) para que las FKs compuestas
+// de `booking` y de las tablas puente garanticen en la BASE que nada apunta a
+// un recurso de otra organización. Las restricciones EXCLUDE anti-choque viven
+// en SQL de la migración 0037 (Drizzle no las modela).
+// ─────────────────────────────────────────────────────────────────────────────
+
+/** Odontólogo/profesional que atiende citas. Puede no tener login (D4). */
+export const professional = pgTable(
+  "professional",
+  {
+    id: text("id").primaryKey(),
+    organizationId: text("organization_id")
+      .notNull()
+      .references(() => organization.id, { onDelete: "cascade" }),
+    /** Login opcional para que vea su agenda y edite su horario. */
+    userId: text("user_id").references(() => user.id, { onDelete: "set null" }),
+    name: text("name").notNull(),
+    specialty: text("specialty"),
+    /** `#RRGGBB` para la columna en la vista día. */
+    color: text("color"),
+    active: boolean("active").notNull().default(true),
+    /** Mismo formato que `calendar_settings.weekly_hours`; null ⇒ hereda (R4). */
+    weeklyHours: jsonb("weekly_hours"),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+    updatedAt: timestamp("updated_at").notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex("professional_id_org_uq").on(t.id, t.organizationId),
+    uniqueIndex("professional_org_user_uq")
+      .on(t.organizationId, t.userId)
+      .where(sql`${t.userId} is not null`),
+    index("professional_org_active_idx").on(t.organizationId, t.active),
+    check("professional_name_len", sql`char_length(${t.name}) between 1 and 120`),
+    check(
+      "professional_color_hex",
+      sql`${t.color} is null or ${t.color} ~ '^#[0-9A-Fa-f]{6}$'`
+    ),
+  ]
+);
+
+/** Unidad odontológica / sillón / consultorio físico. */
+export const room = pgTable(
+  "room",
+  {
+    id: text("id").primaryKey(),
+    organizationId: text("organization_id")
+      .notNull()
+      .references(() => organization.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    active: boolean("active").notNull().default(true),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+    updatedAt: timestamp("updated_at").notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex("room_id_org_uq").on(t.id, t.organizationId),
+    uniqueIndex("room_org_name_uq").on(t.organizationId, sql`lower(${t.name})`),
+    check("room_name_len", sql`char_length(${t.name}) between 1 and 80`),
+  ]
+);
+
+/** Servicio con duración propia (valoración 30, endodoncia 90…). */
+export const service = pgTable(
+  "service",
+  {
+    id: text("id").primaryKey(),
+    organizationId: text("organization_id")
+      .notNull()
+      .references(() => organization.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    durationMinutes: integer("duration_minutes").notNull(),
+    bufferMinutes: integer("buffer_minutes").notNull().default(0),
+    requiresRoom: boolean("requires_room").notNull().default(true),
+    /** Informativo en esta fase; sin cobros. */
+    priceCents: integer("price_cents"),
+    active: boolean("active").notNull().default(true),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+    updatedAt: timestamp("updated_at").notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex("service_id_org_uq").on(t.id, t.organizationId),
+    uniqueIndex("service_org_name_uq").on(t.organizationId, sql`lower(${t.name})`),
+    check("service_name_len", sql`char_length(${t.name}) between 1 and 120`),
+    check(
+      "service_duration_range",
+      sql`${t.durationMinutes} between 5 and 480 and ${t.durationMinutes} % 5 = 0`
+    ),
+    check("service_buffer_range", sql`${t.bufferMinutes} between 0 and 120`),
+    check(
+      "service_price_nonneg",
+      sql`${t.priceCents} is null or ${t.priceCents} >= 0`
+    ),
+  ]
+);
+
+/** Qué servicios presta cada profesional. */
+export const professionalService = pgTable(
+  "professional_service",
+  {
+    organizationId: text("organization_id")
+      .notNull()
+      .references(() => organization.id, { onDelete: "cascade" }),
+    professionalId: text("professional_id").notNull(),
+    serviceId: text("service_id").notNull(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.professionalId, t.serviceId] }),
+    foreignKey({
+      name: "professional_service_professional_fk",
+      columns: [t.professionalId, t.organizationId],
+      foreignColumns: [professional.id, professional.organizationId],
+    }).onDelete("cascade"),
+    foreignKey({
+      name: "professional_service_service_fk",
+      columns: [t.serviceId, t.organizationId],
+      foreignColumns: [service.id, service.organizationId],
+    }).onDelete("cascade"),
+    index("professional_service_org_service_idx").on(t.organizationId, t.serviceId),
+  ]
+);
+
+/** Unidades permitidas por servicio. Sin filas ⇒ cualquier unidad sirve (R5). */
+export const serviceRoom = pgTable(
+  "service_room",
+  {
+    organizationId: text("organization_id")
+      .notNull()
+      .references(() => organization.id, { onDelete: "cascade" }),
+    serviceId: text("service_id").notNull(),
+    roomId: text("room_id").notNull(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.serviceId, t.roomId] }),
+    foreignKey({
+      name: "service_room_service_fk",
+      columns: [t.serviceId, t.organizationId],
+      foreignColumns: [service.id, service.organizationId],
+    }).onDelete("cascade"),
+    foreignKey({
+      name: "service_room_room_fk",
+      columns: [t.roomId, t.organizationId],
+      foreignColumns: [room.id, room.organizationId],
+    }).onDelete("cascade"),
   ]
 );

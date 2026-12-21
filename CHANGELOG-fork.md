@@ -4,6 +4,27 @@ Cambios propios sobre Vocero CRM. Los del autor siguen en `CHANGELOG.md`.
 
 ## Sin publicar
 
+### Agenda multiprofesional (spec 102, en curso)
+
+- **Bandera `AGENDA_PRO`** (F2-02): requiere `AGENDA=on`; apagada por
+  defecto. `pnpm doctor` avisa si se enciende sin `AGENDA`.
+- **Esquema y migración 0037** (F2-03): tablas `professional`, `room`,
+  `service`, `professional_service` y `service_room`; la cita gana
+  `professional_id`, `service_id`, `room_id`, `buffer_minutes` y
+  `occupied_until` (generada).
+- **Choques imposibles en la base** (F2-04): dos restricciones `EXCLUDE` (extensión
+  `btree_gist`) impiden que un profesional o una unidad tengan dos citas que se
+  crucen, incluido el tiempo de esterilización. Las citas contiguas sí se
+  permiten.
+- **FKs compuestas con la organización**: ninguna cita ni tabla puente puede
+  apuntar a un profesional, servicio o unidad de otra organización.
+- **Modo simple intacto**: el índice único original queda solo para citas sin
+  profesional; con `AGENDA_PRO` apagada todo funciona como antes. La migración
+  es aditiva y tolera datos existentes.
+- **Pruebas contra Postgres real**: nuevo `pnpm test:db`
+  (`vitest.integration.config.ts`, carpeta `tests/integration/`), 26 casos,
+  incluida una carrera de 50 reservas simultáneas.
+
 ### Seguridad
 
 - **Ajustes exige poder configurar** (spec 100, tareas F1-01 a F1-04). Las
