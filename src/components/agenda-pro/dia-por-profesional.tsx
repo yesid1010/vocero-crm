@@ -423,12 +423,34 @@ function NuevaCita({
   const [notas, setNotas] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [enviando, setEnviando] = useState(false);
+  const [buscado, setBuscado] = useState("");
+  const [nuevo, setNuevo] = useState<{ name: string; phone: string } | null>(null);
 
   async function buscar(texto: string) {
     setQ(texto);
-    if (texto.trim().length < 2) return setEncontrados([]);
+    if (texto.trim().length < 2) {
+      setBuscado("");
+      return setEncontrados([]);
+    }
     const r = await pedir<{ contacts: Contacto[] }>(`/api/contacts?q=${encodeURIComponent(texto.trim())}`);
-    if (r.ok) setEncontrados(r.data.contacts.slice(0, 8));
+    if (r.ok) {
+      setEncontrados(r.data.contacts.slice(0, 8));
+      setBuscado(texto.trim());
+    }
+  }
+
+  /** Alta rápida del paciente que aún no existe (mismo alta que Contactos: crea también su lead). */
+  async function crearPaciente() {
+    if (!nuevo) return;
+    setError(null);
+    const r = await pedir<{ contact: Contacto }>("/api/contacts", {
+      method: "POST",
+      // El alta exige solo dígitos con código de país (573001234567).
+      body: { name: nuevo.name.trim(), phone: nuevo.phone.replace(/\D/g, "") },
+    });
+    if (!r.ok) return setError(r.message);
+    setContacto(r.data.contact);
+    setNuevo(null);
   }
 
   async function crear() {
@@ -476,6 +498,39 @@ function NuevaCita({
             ) : (
               <>
                 <Input id="nc-contacto" value={q} onChange={(e) => void buscar(e.target.value)} placeholder="Buscar por nombre o teléfono" autoComplete="off" />
+                {buscado && encontrados.length === 0 && !nuevo && (
+                  <p className="text-xs text-text-3">
+                    No hay pacientes con «{buscado}».{" "}
+                    <button
+                      type="button"
+                      className="text-brand-text hover:underline"
+                      onClick={() => setNuevo({ name: /\d{5,}/.test(buscado) ? "" : buscado, phone: /\d{5,}/.test(buscado) ? buscado : "+57" })}
+                    >
+                      Crear paciente nuevo
+                    </button>
+                  </p>
+                )}
+                {nuevo && (
+                  <div className="space-y-2 rounded-sm border p-2">
+                    <Input value={nuevo.name} onChange={(e) => setNuevo({ ...nuevo, name: e.target.value })} placeholder="Nombre completo" aria-label="Nombre del paciente nuevo" />
+                    <Input
+                      value={nuevo.phone}
+                      onChange={(e) => setNuevo({ ...nuevo, phone: e.target.value })}
+                      placeholder="+57 300 123 4567"
+                      inputMode="tel"
+                      aria-label="WhatsApp del paciente nuevo, con código de país"
+                    />
+                    <p className="text-[11px] text-text-3">WhatsApp con código de país, para que sus mensajes lleguen a su ficha.</p>
+                    <div className="flex gap-2">
+                      <Button size="sm" variant="outline" onClick={crearPaciente} disabled={!nuevo.name.trim() || !/^\d{7,15}$/.test(nuevo.phone.replace(/\D/g, ""))}>
+                        Guardar paciente
+                      </Button>
+                      <Button size="sm" variant="ghost" onClick={() => setNuevo(null)}>
+                        Cancelar
+                      </Button>
+                    </div>
+                  </div>
+                )}
                 {encontrados.length > 0 && (
                   <ul className="max-h-40 overflow-y-auto rounded-sm border text-sm">
                     {encontrados.map((c) => (
@@ -495,6 +550,7 @@ function NuevaCita({
             <Input id="nc-notas" value={notas} onChange={(e) => setNotas(e.target.value)} />
           </div>
           {error && <p className="text-sm text-destructive">{error}</p>}
+          {!contacto && <p className="text-xs text-text-3">Elige el paciente de la lista (o créalo) para poder crear la cita.</p>}
           <Button size="sm" onClick={crear} disabled={!contacto || !serviceId || enviando}>
             {enviando ? "Creando…" : "Crear cita"}
           </Button>
