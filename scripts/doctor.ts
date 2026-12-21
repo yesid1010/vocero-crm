@@ -26,7 +26,7 @@ import {
   summarize,
   type CheckResult,
 } from "@/server/doctor/checks";
-import { checkSecurityHardening } from "@/server/doctor/fork-checks";
+import { checkAgendaPro, checkSecurityHardening } from "@/server/doctor/fork-checks";
 
 const cwd = process.cwd();
 const envPath = path.join(cwd, ".env");
@@ -88,6 +88,7 @@ if (!env) {
   section("Cerebro externo (opcional)", [checkDispatch(process.env)]);
   // fork: F1-08 — avisos de endurecimiento (firma de webhooks, primer registro).
   section("Seguridad", checkSecurityHardening(process.env));
+  section("Agenda multiprofesional", checkAgendaPro(process.env));
 }
 
 const s = summarize(all);
