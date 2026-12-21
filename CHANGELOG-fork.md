@@ -25,6 +25,13 @@ Cambios propios sobre Vocero CRM. Los del autor siguen en `CHANGELOG.md`.
 - **`pnpm doctor` avisa** si en producción faltan `META_APP_SECRET` o
   `SETUP_TOKEN` (F1-08).
 - **Cabeceras de seguridad** en todas las respuestas (F1-09).
+- **La base URL de IA no puede apuntar a la red interna** en producción (F1-12,
+  anti-SSRF): solo HTTPS y hosts públicos, al guardar y al usar la guardada.
+  Escape `ALLOW_PRIVATE_AI_BASE_URL=true` para modelos propios en la misma red.
+
+### Documentación
+
+- Revisión OWASP Top 10 en `docs/seguridad.md` (F1-10).
 
 ### Proceso
 
