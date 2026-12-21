@@ -1,0 +1,27 @@
+name: Seguridad
+
+# Workflow propio del fork (no se edita ci.yml del autor, ver docs/fork.md).
+# Falla si hay vulnerabilidades altas o críticas en las dependencias.
+on:
+  pull_request:
+  push:
+    branches: [main]
+  schedule:
+    - cron: "17 11 * * 1" # lunes, 6:17 a. m. hora Colombia
+
+permissions:
+  contents: read
+
+jobs:
+  auditoria:
+    name: auditoría de dependencias
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm audit --audit-level high
