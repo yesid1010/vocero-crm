@@ -59,6 +59,21 @@ trabaja. El horario efectivo es la intersección con el de la clínica (R4).
 - Choques imposibles en la base: restricciones `EXCLUDE` por profesional y por
   unidad (migración 0037).
 
+## Pantallas
+
+- **Ajustes → Agenda**: debajo del horario de la clínica, servicios, unidades
+  y profesionales. Solo owner/admin guardan cambios.
+- **Citas → Ver por profesional** (`/bookings/profesionales`): el día en
+  columnas por profesional. Clic en un hueco para crear, arrastrar para mover
+  (a otra hora o a otro profesional), clic en una cita para marcarla o
+  cancelarla. Si la base rechaza un choque, la cita queda donde estaba y se
+  muestra el motivo.
+
+Rutas de la recepción (todo el equipo): `GET /api/agenda-pro/bookings?desde&hasta`
+(máx. 14 días), `POST /api/agenda-pro/bookings`, `PATCH /api/agenda-pro/bookings/:id`
+(mover) y `GET /api/agenda-pro/availability?serviceId&professionalId&date`
+(no registra oferta).
+
 ## El agente (cerebro) con agenda multiprofesional
 
 Mismo contrato que la agenda simple (`docs/openapi.json`), con estos agregados

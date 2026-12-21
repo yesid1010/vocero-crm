@@ -5,6 +5,8 @@ import { clampListTo, isCalendarView, isIsoDate } from "@/lib/time/calendar";
 import { todayInTz } from "@/lib/time/slots";
 import { agendaEnabled } from "@/server/agenda/flag";
 import { getSettings } from "@/server/agenda/settings";
+import Link from "next/link";
+import { agendaProEnabled } from "@/server/agenda-pro/flag";
 
 export const dynamic = "force-dynamic";
 
@@ -39,7 +41,7 @@ export default async function BookingsPage({
         ? params.fecha
         : todayInTz(new Date(), settings.timezone);
 
-  return (
+  const cliente = (
     <BookingsClient
       initialView={view}
       initialDate={date}
@@ -51,5 +53,17 @@ export default async function BookingsPage({
       timezone={settings.timezone}
       weeklyHours={settings.weeklyHours}
     />
+  );
+  // fork: 102 — F2-12. Con AGENDA_PRO, acceso a la vista por profesional.
+  if (!agendaProEnabled()) return cliente;
+  return (
+    <div className="flex h-full flex-col">
+      <div className="flex justify-end border-b px-4 py-1.5 sm:px-6">
+        <Link href={`/bookings/profesionales?fecha=${date}`} className="text-xs font-semibold text-brand-text hover:underline">
+          Ver por profesional →
+        </Link>
+      </div>
+      <div className="min-h-0 flex-1">{cliente}</div>
+    </div>
   );
 }
