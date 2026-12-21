@@ -284,7 +284,9 @@ async function alternativas(q: ConsultaPro, conversationId?: string | null): Pro
   try {
     ofertas = (await disponibilidadPro({ ...q, desde: undefined, hasta: undefined }))
       .slice(0, ALTERNATIVAS)
-      .map((h) => ({ startUtc: h.startUtc, label: h.label }));
+      // Con servicio y profesional: si el paciente acepta una alternativa, la
+      // cita queda con lo que se le ofreció aunque el cerebro no lo repita.
+      .map((h) => ({ startUtc: h.startUtc, label: h.label, serviceId: q.serviceId, professionalId: h.professionalId }));
   } catch (err) {
     console.warn(`[agenda-pro] no pude calcular alternativas: ${err}`);
     return [];

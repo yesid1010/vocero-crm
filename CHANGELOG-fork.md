@@ -51,6 +51,11 @@ Cambios propios sobre Vocero CRM. Los del autor siguen en `CHANGELOG.md`.
   **Servicio por defecto** (`service.is_default`, migración 0038): si el
   agente no manda servicio se agenda ese, así Nea sin cambios sigue
   agendando. `agendaId` se acepta como alias de `professionalId`.
+- **Compatible con Nea** (F2-10b): el contexto trae `booking.agendas`
+  (formato de Vocero Cloud), cada hueco trae `agenda: {id, name}` y la oferta
+  registra servicio y profesional por instante (migración 0039): reservar sin
+  repetirlos deja la cita con lo que se le ofreció al paciente, también al
+  aceptar una alternativa de `slot_taken`.
 - **Arreglo**: editar un servicio cambiando solo un campo ya no reescribe
   `bufferMinutes` ni `requiresRoom` (los `.default()` de Zod 4 aplicaban
   dentro de `.partial()`).
@@ -65,7 +70,7 @@ Cambios propios sobre Vocero CRM. Los del autor siguen en `CHANGELOG.md`.
 - **Reactivar una cita sobre otra ya no da 500**: `markBookingStatus` traduce
   también el 23P01 a `slot_taken`.
 - **Pruebas contra Postgres real**: nuevo `pnpm test:db`
-  (`vitest.integration.config.ts`, carpeta `tests/integration/`), 95 casos,
+  (`vitest.integration.config.ts`, carpeta `tests/integration/`), 100 casos,
   incluida una carrera de 50 reservas simultáneas.
 
 ### Seguridad

@@ -20,6 +20,7 @@ const { getSql } = await import("@/lib/db");
 const profileRoute = await import("@/app/api/bot/profile/route");
 const availability = await import("@/app/api/bot/availability/route");
 const bookings = await import("@/app/api/bot/bookings/route");
+const contextRoute = await import("@/app/api/bot/context/route");
 
 const KEY = "clave-de-pruebas-del-cerebro-0123456789";
 const NOW = new Date("2027-01-01T12:00:00Z");
@@ -177,5 +178,55 @@ describe("cerebro de antes (no manda servicio)", () => {
     const c = await clinica();
     const { slots } = await (await huecos({ conversationId: c.conv, serviceId: c.limpieza, agendaId: c.b })).json();
     expect(slots.every((s: { professionalId: string }) => s.professionalId === c.b)).toBe(true);
+  });
+});
+
+describe("compatibilidad con Nea (F2-10b)", () => {
+  const contexto = async (conv: string) =>
+    (await contextRoute.GET(new Request(`http://x/api/bot/context?conversationId=${conv}`, { headers: H }))).json();
+
+  it("el contexto trae booking.agendas (formato de Vocero Cloud) con qué atiende cada uno", async () => {
+    const c = await clinica();
+    const ctx = await contexto(c.conv);
+    expect(ctx.booking.agendas).toEqual([
+      { id: c.b, name: "Dr. Beto", description: "Atiende: Limpieza, Valoración" },
+      { id: c.a, name: "Dra. Ana", description: "Atiende: Endodoncia, Limpieza, Valoración" },
+    ]);
+  });
+
+  it("sin AGENDA_PRO el contexto no trae agendas", async () => {
+    vi.stubEnv("AGENDA_PRO", "");
+    const c = await clinica();
+    const ctx = await contexto(c.conv);
+    expect(ctx.booking?.agendas).toBeUndefined();
+  });
+
+  it("cada hueco trae agenda.name (Nea lo usa para decir «con quién»)", async () => {
+    const c = await clinica();
+    const { slots } = await (await huecos({ conversationId: c.conv, serviceId: c.endo })).json();
+    expect(slots[0].agenda).toEqual({ id: c.a, name: "Dra. Ana" });
+  });
+
+  it("reservar SIN repetir servicio ni profesional usa lo que se ofreció (no el servicio por defecto)", async () => {
+    const c = await clinica({ conDefecto: true });
+    const { slots } = await (await huecos({ conversationId: c.conv, serviceId: c.limpieza, agendaId: c.b })).json();
+    const r = await reservar({ conversationId: c.conv, startUtc: slots[2].startUtc });
+    expect(r.status).toBe(201);
+    const [row] = await sql`select service_id, professional_id, duration_minutes from booking where id = ${(await r.json()).bookingId}`;
+    expect(row).toEqual({ service_id: c.limpieza, professional_id: c.b, duration_minutes: 30 });
+  });
+
+  it("las alternativas de un slot_taken también quedan con su servicio", async () => {
+    const c = await clinica({ conDefecto: true });
+    const { slots } = await (await huecos({ conversationId: c.conv, serviceId: c.endo })).json();
+    await sql`insert into booking (id, organization_id, scheduled_at, duration_minutes, professional_id)
+              values (${id("bk")}, ${c.org}, ${slots[0].startUtc}, 30, ${c.a})`;
+    const r = await reservar({ conversationId: c.conv, startUtc: slots[0].startUtc });
+    expect(r.status).toBe(409);
+    const alt = (await r.json()).slots[0];
+    const r2 = await reservar({ conversationId: c.conv, startUtc: alt.startUtc });
+    expect(r2.status).toBe(201);
+    const [row] = await sql`select service_id, duration_minutes from booking where id = ${(await r2.json()).bookingId}`;
+    expect(row).toEqual({ service_id: c.endo, duration_minutes: 90 });
   });
 });

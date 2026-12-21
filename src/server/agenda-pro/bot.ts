@@ -2,7 +2,7 @@ import { and, asc, eq, gte } from "drizzle-orm";
 import { getDb, schema } from "@/lib/db";
 import { scoped } from "@/lib/db/tenant";
 import { addDaysISO, todayInTz } from "@/lib/time/slots";
-import { clearOffers, findOffered, getOffers, replaceOffers } from "@/server/agenda/offers";
+import { clearOffers, findOffered, getOffers, replaceOffers, type OfferedSlot } from "@/server/agenda/offers";
 import { BookingError, type BookingResult } from "@/server/agenda/service";
 import { getSettings } from "@/server/agenda/settings";
 import { armarHuecos, daysWithAgenda } from "@/server/agenda/spread";
@@ -109,7 +109,12 @@ export async function huecosParaBot(q: ConsultaBot) {
     await replaceOffers(
       q.organizationId,
       q.conversationId,
-      slots.map((s) => ({ startUtc: s.startUtc, label: s.label }))
+      slots.map((s) => ({
+        startUtc: s.startUtc,
+        label: s.label,
+        serviceId,
+        professionalId: porInicio.get(s.startUtc)?.professionalId,
+      }))
     );
   }
 
@@ -125,6 +130,9 @@ export async function huecosParaBot(q: ConsultaBot) {
         time: s.time,
         professionalId: h?.professionalId ?? null,
         professionalName: h?.professionalName ?? null,
+        // Misma forma que Vocero Cloud (`agenda.name`): Nea ya la lee para
+        // decir «con quién» en cada horario.
+        agenda: h ? { id: h.professionalId, name: h.professionalName } : null,
       };
     }),
     diasConAgenda: daysWithAgenda(slots),
@@ -140,13 +148,16 @@ export async function reservarParaBot(input: {
   professionalId?: string | null;
   notes?: string | null;
 }): Promise<BookingResult> {
-  const serviceId = await exigirServicio(input.organizationId, input.serviceId);
+  // F2-10b — lo que se ofreció manda: si el cerebro no repite servicio o
+  // profesional, se toman de la oferta registrada para ese instante.
+  const oferta = await ofertaDe(input.organizationId, input.conversationId, input.startUtc);
+  const serviceId = await exigirServicio(input.organizationId, input.serviceId ?? oferta?.serviceId);
   return reservarPro({
     organizationId: input.organizationId,
     conversationId: input.conversationId,
     startUtc: input.startUtc,
     serviceId,
-    professionalId: input.professionalId ?? null,
+    professionalId: input.professionalId ?? oferta?.professionalId ?? null,
     notes: input.notes ?? null,
     source: "ai",
     // La regla innegociable: el agente solo reserva lo que ya ofreció.
@@ -200,15 +211,20 @@ export async function moverParaBot(input: {
     .limit(1);
   if (!cita) throw new BookingError("not_found", "No hay una cita activa que mover");
 
+  const ofrecida = findOffered(ofertas, input.startUtc);
   const r = await moverPro({
     organizationId: org,
     bookingId: cita.id,
     startUtc: input.startUtc,
-    professionalId: input.professionalId ?? null,
+    professionalId: input.professionalId ?? ofrecida?.professionalId ?? null,
     now: input.now,
   });
   await clearOffers(org, input.conversationId).catch(() => {});
   return r;
+}
+
+async function ofertaDe(org: string, conversationId: string, startUtc: string): Promise<OfferedSlot | null> {
+  return findOffered(await getOffers(org, conversationId), startUtc);
 }
 
 /** 422 con la lista de servicios: el agente pregunta y vuelve a intentar. */
