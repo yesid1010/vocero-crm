@@ -27,6 +27,9 @@ export type CitaCalendario = {
   contactId: string | null;
   contactName: string | null;
   notes: string | null;
+  /** fork: 103 — confirmada por el paciente o la recepción (D5). */
+  confirmedAt: string | null;
+  confirmedVia: "paciente" | "recepcion" | null;
 };
 
 export async function citasDelRango(org: string, desde: string, hasta: string): Promise<CitaCalendario[]> {
@@ -49,6 +52,8 @@ export async function citasDelRango(org: string, desde: string, hasta: string): 
       roomId: schema.booking.roomId,
       contactId: schema.booking.contactId,
       notes: schema.booking.notes,
+      confirmedAt: schema.booking.confirmedAt,
+      confirmedVia: schema.booking.confirmedVia,
     })
     .from(schema.booking)
     .where(
@@ -102,5 +107,7 @@ export async function citasDelRango(org: string, desde: string, hasta: string): 
     contactId: f.contactId,
     contactName: nombre(contacts, f.contactId),
     notes: f.notes,
+    confirmedAt: f.confirmedAt ? f.confirmedAt.toISOString() : null,
+    confirmedVia: f.confirmedVia,
   }));
 }

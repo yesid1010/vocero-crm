@@ -22,6 +22,8 @@ const RAICES = [
   "agenda-pro/professionals",
   "agenda-pro/rooms",
   "agenda-pro/services",
+  // fork: 103 — configuración de recordatorios (confirmar una cita es trabajo del equipo).
+  "recordatorios/settings",
 ];
 
 /** Envoltorios que ya exigen poder configurar. */

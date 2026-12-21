@@ -5,6 +5,7 @@ import { isIsoDate } from "@/lib/time/calendar";
 import { todayInTz } from "@/lib/time/slots";
 import { getSettings } from "@/server/agenda/settings";
 import { agendaProEnabled } from "@/server/agenda-pro/flag";
+import { recordatoriosEnabled } from "@/server/recordatorios/flag";
 
 export const dynamic = "force-dynamic";
 
@@ -27,6 +28,7 @@ export default async function CitasPorProfesionalPage({
     <DiaPorProfesional
       initialDate={isIsoDate(fecha) ? fecha : hoy}
       hoy={hoy}
+      recordatorios={recordatoriosEnabled()}
       timezone={settings.timezone}
       weeklyHours={settings.weeklyHours}
     />

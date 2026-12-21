@@ -44,6 +44,8 @@ type Cita = {
   contactId: string | null;
   contactName: string | null;
   notes: string | null;
+  confirmedAt: string | null;
+  confirmedVia: "paciente" | "recepcion" | null;
 };
 
 type Contacto = { id: string; name: string | null; phone?: string | null };
@@ -60,7 +62,10 @@ export function DiaPorProfesional({
   hoy,
   timezone,
   weeklyHours,
+  recordatorios = false,
 }: {
+  /** fork: 103 — con RECORDATORIOS se ve y se marca la confirmación. */
+  recordatorios?: boolean;
   initialDate: string;
   /** Hoy en la zona del negocio (el botón «Hoy» no puede usar el reloj del navegador). */
   hoy: string;
@@ -304,7 +309,7 @@ export function DiaPorProfesional({
                             )}
                           >
                             {(() => {
-                              const titulo = `${hhmm(ini)} ${c.kind === "block" ? "Bloqueo" : (c.contactName ?? "Sin nombre")}`;
+                              const titulo = `${c.confirmedAt ? "✓ " : ""}${hhmm(ini)} ${c.kind === "block" ? "Bloqueo" : (c.contactName ?? "Sin nombre")}`;
                               const sub = [c.serviceName, c.roomName].filter(Boolean).join(" · ");
                               // Una cita corta (≤ 30 min) no cabe en dos líneas: todo en una.
                               if (pos.height < 3 * PX_POR_FILA) {
@@ -364,7 +369,14 @@ export function DiaPorProfesional({
             <dt className="text-text-3">Unidad</dt>
             <dd className="col-span-2">{detalle.roomName ?? "—"}</dd>
             <dt className="text-text-3">Estado</dt>
-            <dd className="col-span-2">{ESTADO[detalle.status]}</dd>
+            <dd className="col-span-2">
+              {ESTADO[detalle.status]}
+              {detalle.confirmedAt && (
+                <span className="ml-2 rounded-full bg-brand-tint px-2 py-0.5 text-[11px] text-brand-text">
+                  Confirmada{detalle.confirmedVia === "paciente" ? " por el paciente" : " por la recepción"}
+                </span>
+              )}
+            </dd>
             {detalle.notes && (
               <>
                 <dt className="text-text-3">Notas</dt>
@@ -374,6 +386,20 @@ export function DiaPorProfesional({
           </dl>
           {detalle.kind === "session" && (
             <div className="mt-3 flex flex-wrap gap-2">
+              {recordatorios && detalle.status === "agendada" && !detalle.confirmedAt && (
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={async () => {
+                    const r = await pedir(`/api/recordatorios/bookings/${detalle.id}/confirm`, { method: "POST" });
+                    setAviso(r.ok ? "Cita confirmada" : r.message);
+                    setDetalle(null);
+                    await cargarCitas();
+                  }}
+                >
+                  Marcar confirmada
+                </Button>
+              )}
               {detalle.status !== "realizada" && detalle.status !== "cancelada" && (
                 <Button size="sm" variant="outline" onClick={() => accion(detalle, { action: "status", status: "realizada" })}>
                   Realizada
