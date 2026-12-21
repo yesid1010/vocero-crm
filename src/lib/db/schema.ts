@@ -1851,6 +1851,12 @@ export const service = pgTable(
     requiresRoom: boolean("requires_room").notNull().default(true),
     /** Informativo en esta fase; sin cobros. */
     priceCents: integer("price_cents"),
+    /**
+     * F2-10 — El servicio que se agenda cuando el agente no dice cuál (p. ej.
+     * "Valoración"). Permite que un cerebro que todavía no conoce servicios
+     * siga agendando con AGENDA_PRO. Máximo uno por organización.
+     */
+    isDefault: boolean("is_default").notNull().default(false),
     active: boolean("active").notNull().default(true),
     createdAt: timestamp("created_at").notNull().defaultNow(),
     updatedAt: timestamp("updated_at").notNull().defaultNow(),
@@ -1858,6 +1864,9 @@ export const service = pgTable(
   (t) => [
     uniqueIndex("service_id_org_uq").on(t.id, t.organizationId),
     uniqueIndex("service_org_name_uq").on(t.organizationId, sql`lower(${t.name})`),
+    uniqueIndex("service_org_default_uq")
+      .on(t.organizationId)
+      .where(sql`${t.isDefault} = true`),
     check("service_name_len", sql`char_length(${t.name}) between 1 and 120`),
     check(
       "service_duration_range",

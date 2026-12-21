@@ -194,6 +194,30 @@ describe("servicios", () => {
   });
 });
 
+describe("servicios — por defecto y PATCH parcial (F2-10)", () => {
+  it("PATCH de solo el nombre conserva buffer, sillón y por defecto", async () => {
+    const o = await org();
+    como(o, "owner");
+    const { service: s } = await (
+      await svcs.POST(json({ name: "Limpieza", durationMinutes: 30, bufferMinutes: 15, requiresRoom: false, isDefault: true }))
+    ).json();
+    const r = await (await svc.PATCH(json({ name: "Profilaxis" }, "PATCH"), p(s.id))).json();
+    expect(r.service).toMatchObject({ name: "Profilaxis", bufferMinutes: 15, requiresRoom: false, isDefault: true });
+  });
+
+  it("solo un servicio por defecto: marcar otro desmarca el anterior", async () => {
+    const o = await org();
+    como(o, "owner");
+    const { service: a } = await (await svcs.POST(json({ name: "Valoración", durationMinutes: 20, isDefault: true }))).json();
+    const { service: b } = await (await svcs.POST(json({ name: "Control", durationMinutes: 20, isDefault: true }))).json();
+    const lista = (await (await svcs.GET()).json()).services as { id: string; isDefault: boolean }[];
+    expect(lista.filter((x) => x.isDefault).map((x) => x.id)).toEqual([b.id]);
+    await svc.PATCH(json({ isDefault: true }, "PATCH"), p(a.id));
+    const otra = (await (await svcs.GET()).json()).services as { id: string; isDefault: boolean }[];
+    expect(otra.filter((x) => x.isDefault).map((x) => x.id)).toEqual([a.id]);
+  });
+});
+
 describe("profesionales", () => {
   it("crear con horario propio; franjas solapadas o mal escritas ⇒ 422", async () => {
     const o = await org();

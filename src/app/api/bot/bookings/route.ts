@@ -39,12 +39,15 @@ const createSchema = z.object({
   notes: z.string().nullish(),
   serviceId: z.string().min(1).nullish(),
   professionalId: z.string().min(1).nullish(),
+  /** Alias de `professionalId` (el nombre que usa Nea). */
+  agendaId: z.string().min(1).nullish(),
 });
 
 const rescheduleSchema = z.object({
   conversationId: z.string().min(1),
   startUtc: z.string().min(1),
   professionalId: z.string().min(1).nullish(),
+  agendaId: z.string().min(1).nullish(),
 });
 
 export async function POST(req: Request) {
@@ -61,7 +64,7 @@ export async function POST(req: Request) {
         conversationId: body.data.conversationId,
         startUtc: body.data.startUtc,
         serviceId: body.data.serviceId,
-        professionalId: body.data.professionalId,
+        professionalId: body.data.professionalId ?? body.data.agendaId,
         notes: body.data.notes ?? null,
       });
       return Response.json(bookingPayload(result), { status: 201 });
@@ -100,7 +103,7 @@ export async function PATCH(req: Request) {
         organizationId: gate.organizationId,
         conversationId: body.data.conversationId,
         startUtc: body.data.startUtc,
-        professionalId: body.data.professionalId,
+        professionalId: body.data.professionalId ?? body.data.agendaId,
       });
       return Response.json(bookingPayload(result));
     } catch (err) {

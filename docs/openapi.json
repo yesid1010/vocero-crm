@@ -156,8 +156,9 @@
           { "name": "perDay", "in": "query", "schema": { "type": "integer" } },
           { "name": "days", "in": "query", "schema": { "type": "integer" } },
           { "name": "date", "in": "query", "description": "AAAA-MM-DD: todas las horas libres de ese día.", "schema": { "type": "string", "format": "date" } },
-          { "name": "serviceId", "in": "query", "description": "Solo con `AGENDA_PRO`: el servicio que pidió el paciente (la duración sale de él). Obligatorio en ese modo: sin él responde 422 `service_required` con la lista `services`. Sin `AGENDA_PRO` se ignora.", "schema": { "type": "string" } },
-          { "name": "professionalId", "in": "query", "description": "Solo con `AGENDA_PRO`: si el paciente pidió a alguien. Sin él, cada hora viene con el profesional que asigna el reparto (el que tiene menos citas ese día).", "schema": { "type": "string" } }
+          { "name": "serviceId", "in": "query", "description": "Solo con `AGENDA_PRO`: el servicio que pidió el paciente (la duración sale de él). Sin él se usa el servicio por defecto de la clínica; si no hay, 422 `service_required` con la lista `services`. Sin `AGENDA_PRO` se ignora.", "schema": { "type": "string" } },
+          { "name": "professionalId", "in": "query", "description": "Solo con `AGENDA_PRO`: si el paciente pidió a alguien. Sin él, cada hora viene con el profesional que asigna el reparto (el que tiene menos citas ese día).", "schema": { "type": "string" } },
+          { "name": "agendaId", "in": "query", "description": "Alias de `professionalId` (el nombre que ya usa Nea).", "schema": { "type": "string" } }
         ],
         "responses": {
           "200": { "description": "Horarios", "content": { "application/json": { "schema": { "type": "object", "properties": { "slots": { "type": "array", "items": { "$ref": "#/components/schemas/Hueco" } }, "diasConAgenda": { "type": "array", "items": { "type": "string" } }, "query": { "type": "object", "additionalProperties": true } } } } } },
@@ -171,7 +172,7 @@
       "post": {
         "summary": "Reservar una cita (con la agenda encendida)",
         "description": "Solo un horario que se le ofreció a esa conversación.",
-        "requestBody": { "required": true, "content": { "application/json": { "schema": { "type": "object", "required": ["conversationId", "startUtc"], "properties": { "conversationId": { "type": "string" }, "startUtc": { "type": "string", "format": "date-time" }, "notes": { "type": ["string", "null"] }, "serviceId": { "type": ["string", "null"], "description": "Solo con `AGENDA_PRO` (ahí obligatorio): el mismo servicio con el que pediste los horarios." }, "professionalId": { "type": ["string", "null"], "description": "Solo con `AGENDA_PRO`: el `professionalId` del hueco que ofreciste, para que la cita quede con ESE profesional. Sin él se asigna por reparto." } } } } } },
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "type": "object", "required": ["conversationId", "startUtc"], "properties": { "conversationId": { "type": "string" }, "startUtc": { "type": "string", "format": "date-time" }, "notes": { "type": ["string", "null"] }, "serviceId": { "type": ["string", "null"], "description": "Solo con `AGENDA_PRO`: el mismo servicio con el que pediste los horarios. Sin él, el servicio por defecto de la clínica." }, "professionalId": { "type": ["string", "null"], "description": "Solo con `AGENDA_PRO`: el `professionalId` del hueco que ofreciste, para que la cita quede con ESE profesional. Sin él se asigna por reparto." }, "agendaId": { "type": ["string", "null"], "description": "Alias de `professionalId`." } } } } } },
         "responses": {
           "201": { "description": "Reservada", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Cita" } } } },
           "404": { "description": "Sin agenda (vacío) o no existe la conversación." },
@@ -181,7 +182,7 @@
       },
       "patch": {
         "summary": "Mover la próxima cita (con la agenda encendida)",
-        "requestBody": { "required": true, "content": { "application/json": { "schema": { "type": "object", "required": ["conversationId", "startUtc"], "properties": { "conversationId": { "type": "string" }, "startUtc": { "type": "string", "format": "date-time" }, "professionalId": { "type": ["string", "null"], "description": "Solo con `AGENDA_PRO`: cambiar de profesional al mover. Sin él, conserva el que tenía." } } } } } },
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "type": "object", "required": ["conversationId", "startUtc"], "properties": { "conversationId": { "type": "string" }, "startUtc": { "type": "string", "format": "date-time" }, "professionalId": { "type": ["string", "null"], "description": "Solo con `AGENDA_PRO`: cambiar de profesional al mover. Sin él, conserva el que tenía." }, "agendaId": { "type": ["string", "null"], "description": "Alias de `professionalId`." } } } } } },
         "responses": {
           "200": { "description": "Movida", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Cita" } } } },
           "404": { "description": "Sin agenda (vacío), o no hay cita que mover." },
@@ -259,7 +260,8 @@
         "type": "object",
         "properties": {
           "profile": { "type": "object", "properties": { "name": { "type": "string" }, "tone": { "type": ["string", "null"] }, "instructions": { "type": ["string", "null"] }, "escalationRules": { "type": ["string", "null"] }, "greeting": { "type": ["string", "null"] }, "role": { "type": "string", "description": "034 — El rol del agente.", "examples": ["calificador"] }, "tools": { "type": "array", "description": "034 — Las herramientas encendidas. `escalar` siempre. Sin la llave, enciende todas.", "items": { "type": "string", "enum": ["ficha", "etapa", "agendar", "reprogramar", "salida", "escalar"] } } } },
-          "kb": { "type": "string" },
+          "kb": { "type": "string", "description": "Con `AGENDA_PRO` termina con la sección «Servicios que se agendan» (duración, precio y quién atiende cada uno)." },
+          "agenda": { "description": "Solo con `AGENDA_PRO` (agenda multiprofesional): los servicios activos que alguien presta, con duración, precio (centavos, informativo), si es el servicio por defecto y qué profesionales lo atienden. Ausente sin la bandera.", "type": "object", "properties": { "mode": { "type": "string", "enum": ["multiprofesional"] }, "services": { "type": "array", "items": { "type": "object", "properties": { "id": { "type": "string" }, "name": { "type": "string" }, "durationMinutes": { "type": "integer" }, "priceCents": { "type": ["integer", "null"] }, "isDefault": { "type": "boolean" }, "professionals": { "type": "array", "items": { "type": "object", "properties": { "id": { "type": "string" }, "name": { "type": "string" } } } } } } } } },
           "resources": { "type": "array", "items": { "type": "object", "properties": { "label": { "type": "string" }, "url": { "type": "string" } } } },
           "llm": {
             "description": "036 — Con qué piensa un cerebro sin llave propia: `path` es el proxy (`/api/bot/llm`) y `model`, el modelo que eligió el negocio en Ajustes → IA. `null` sin proveedor de IA configurado o con la llave pausada.",

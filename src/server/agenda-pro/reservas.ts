@@ -297,10 +297,19 @@ async function alternativas(q: ConsultaPro, conversationId?: string | null): Pro
   return ofertas;
 }
 
-/** 23P01 (EXCLUDE) o 23505 (índice simple): el instante se ocupó. */
+/**
+ * Se recalcula y se reintenta ante:
+ *  - 23P01 (EXCLUDE) o 23505 (índice simple): el instante se ocupó.
+ *  - 40P01 (deadlock): con reservas simultáneas que chocan, Postgres puede
+ *    abortar a una por interbloqueo al verificar la EXCLUDE (visto en la prueba
+ *    de 50 reservas a la vez). Es transitorio: reintentar da la respuesta real.
+ *  - 40001 (serialization_failure): mismo caso si algún día se sube el
+ *    aislamiento.
+ */
+const REINTENTABLES = new Set(["23P01", "23505", "40P01", "40001"]);
 function esChoque(err: unknown): boolean {
   const c = pgErrorCode(err);
-  return c === "23P01" || c === "23505";
+  return c !== null && REINTENTABLES.has(c);
 }
 
 export type ReservaProInput = {

@@ -45,6 +45,19 @@ Cambios propios sobre Vocero CRM. Los del autor siguen en `CHANGELOG.md`.
   `AGENDA_PRO`, sin servicio responde 422 `service_required` con la lista de
   servicios; cada hueco trae el profesional. Sin `AGENDA_PRO` el contrato es
   idéntico al de siempre. `docs/openapi.json` actualizado.
+- **El agente conoce los servicios** (F2-10): `GET /api/bot/profile` agrega
+  al conocimiento la lista de servicios (duración, precio, quién atiende) y
+  la instrucción de preguntar el servicio; bloque `agenda` con ids.
+  **Servicio por defecto** (`service.is_default`, migración 0038): si el
+  agente no manda servicio se agenda ese, así Nea sin cambios sigue
+  agendando. `agendaId` se acepta como alias de `professionalId`.
+- **Arreglo**: editar un servicio cambiando solo un campo ya no reescribe
+  `bufferMinutes` ni `requiresRoom` (los `.default()` de Zod 4 aplicaban
+  dentro de `.partial()`).
+- **Arreglo de concurrencia**: con muchas reservas simultáneas Postgres puede
+  abortar una por interbloqueo (40P01) al verificar la EXCLUDE; reservar y
+  mover ahora lo tratan como choque transitorio y reintentan en vez de
+  devolver 500.
 - **Seguridad**: `PUT /api/calendar/settings` (horario y conector de la
   agenda) ahora exige owner/admin; antes lo podía cambiar cualquier miembro.
   La prueba de regresión de permisos ahora vigila también la agenda y el
@@ -52,7 +65,7 @@ Cambios propios sobre Vocero CRM. Los del autor siguen en `CHANGELOG.md`.
 - **Reactivar una cita sobre otra ya no da 500**: `markBookingStatus` traduce
   también el 23P01 a `slot_taken`.
 - **Pruebas contra Postgres real**: nuevo `pnpm test:db`
-  (`vitest.integration.config.ts`, carpeta `tests/integration/`), 83 casos,
+  (`vitest.integration.config.ts`, carpeta `tests/integration/`), 95 casos,
   incluida una carrera de 50 reservas simultáneas.
 
 ### Seguridad

@@ -114,7 +114,11 @@ export async function GET(req: Request) {
           organizationId,
           conversationId,
           serviceId: url.searchParams.get("serviceId")?.trim() || null,
-          professionalId: url.searchParams.get("professionalId")?.trim() || null,
+          // `agendaId` es el nombre que ya usa Nea para "con quién" (vocero-cloud).
+          professionalId:
+            url.searchParams.get("professionalId")?.trim() ||
+            url.searchParams.get("agendaId")?.trim() ||
+            null,
           date,
           limit,
           perDay,
