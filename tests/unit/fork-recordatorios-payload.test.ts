@@ -13,3 +13,38 @@ describe("payload de los botones del recordatorio", () => {
     }
   });
 });
+
+import { payloadsParaBotones } from "@/server/recordatorios/motor";
+import { contarRespuestasRapidas, importableTemplate } from "@/server/whatsapp/templates";
+
+describe("botones de la plantilla", () => {
+  it("un payload por botón, en orden; ninguno sin botones", () => {
+    expect(payloadsParaBotones("rem_1", 3)).toEqual(["rc:rem_1:confirmar", "rc:rem_1:cancelar", "rc:rem_1:cambiar"]);
+    expect(payloadsParaBotones("rem_1", 2)).toEqual(["rc:rem_1:confirmar", "rc:rem_1:cancelar"]);
+    expect(payloadsParaBotones("rem_1", 7)).toHaveLength(3);
+    expect(payloadsParaBotones("rem_1", 0)).toBeUndefined();
+  });
+  it("cuenta solo las respuestas rápidas al sincronizar", () => {
+    const remota = {
+      name: "recordatorio",
+      language: "es",
+      status: "APPROVED",
+      category: "UTILITY",
+      components: [
+        { type: "BODY", text: "Hola {{1}}, {{2}} el {{3}}" },
+        {
+          type: "BUTTONS",
+          buttons: [
+            { type: "QUICK_REPLY", text: "Confirmo" },
+            { type: "QUICK_REPLY", text: "Cancelar" },
+            { type: "QUICK_REPLY", text: "Cambiar hora" },
+            { type: "PHONE_NUMBER", text: "Llamar" },
+          ],
+        },
+      ],
+    };
+    expect(contarRespuestasRapidas(remota)).toBe(3);
+    expect(importableTemplate(remota)?.quickReplies).toBe(3);
+    expect(contarRespuestasRapidas({ components: [{ type: "BODY", text: "x" }] })).toBe(0);
+  });
+});

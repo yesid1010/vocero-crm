@@ -822,6 +822,12 @@ export const template = pgTable(
       .default("draft"),
     rejectionReason: text("rejection_reason"),
     waTemplateId: text("wa_template_id"),
+    /**
+     * fork: 103 — botones de respuesta rápida que tiene en Meta (se lee al
+     * sincronizar). El recordatorio manda un payload por botón: mandar más de
+     * los que tiene la plantilla hace que Meta rechace el envío.
+     */
+    quickReplies: integer("quick_replies").notNull().default(0),
     createdAt: timestamp("created_at").notNull().defaultNow(),
     updatedAt: timestamp("updated_at").notNull().defaultNow(),
   },

@@ -14,6 +14,8 @@ import { defaultRange, RangePicker, type Range } from "./range-picker";
 import { SalesSection } from "./sales-section";
 import { ProfesionalesSection } from "./fork-profesionales-section";
 import type { BloqueProfesionales } from "@/server/analytics/fork-profesionales";
+import { RecordatoriosSection } from "./fork-recordatorios-section";
+import type { BloqueRecordatorios } from "@/server/analytics/fork-recordatorios";
 
 type Block<T> = { data: T | null; loading: boolean; error: string | null };
 
@@ -66,6 +68,7 @@ export function ResultsClient({
   currency,
   agenda,
   agendaPro = false,
+  recordatorios = false,
   today,
   timezone,
 }: {
@@ -73,6 +76,8 @@ export function ResultsClient({
   agenda: boolean;
   /** fork: 102 — con AGENDA_PRO se suma «Citas por profesional». */
   agendaPro?: boolean;
+  /** fork: 103 — con RECORDATORIOS se suma «Recordatorios de cita». */
+  recordatorios?: boolean;
   /** Hoy en la zona del negocio (`YYYY-MM-DD`), resuelto en el servidor. */
   today: string;
   timezone: string;
@@ -83,6 +88,7 @@ export function ResultsClient({
   const [bot, setBot] = useState<Block<BotBlockDto>>(inicial);
   const [hygiene, setHygiene] = useState<Block<HygieneBlockDto>>(inicial);
   const [profesionales, setProfesionales] = useState<Block<BloqueProfesionales>>(inicial);
+  const [recs, setRecs] = useState<Block<BloqueRecordatorios>>(inicial);
 
   useEffect(() => {
     const ctl = new AbortController();
@@ -91,8 +97,9 @@ export function ResultsClient({
     void cargar(`/api/analytics/ads?${q}`, setAds, ctl.signal);
     void cargar(`/api/analytics/bot?${q}`, setBot, ctl.signal);
     if (agendaPro) void cargar(`/api/analytics/profesionales?${q}`, setProfesionales, ctl.signal);
+    if (recordatorios) void cargar(`/api/analytics/recordatorios?${q}`, setRecs, ctl.signal);
     return () => ctl.abort();
-  }, [range, agendaPro]);
+  }, [range, agendaPro, recordatorios]);
 
   // La higiene describe el AHORA: no depende del rango elegido.
   useEffect(() => {
@@ -118,6 +125,7 @@ export function ResultsClient({
         <AdsSection {...ads} />
         <BotSection {...bot} agenda={agenda} />
         {agendaPro && <ProfesionalesSection {...profesionales} />}
+        {recordatorios && <RecordatoriosSection {...recs} />}
         <HygieneSection {...hygiene} currency={currency} />
       </div>
     </div>

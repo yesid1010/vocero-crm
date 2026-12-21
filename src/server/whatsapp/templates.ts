@@ -243,6 +243,7 @@ export function importableTemplate(remote: RemoteTemplate): {
   status: TemplateRow["status"];
   waTemplateId: string | null;
   rejectionReason: string | null;
+  quickReplies: number;
 } | null {
   const status = mapMetaStatus(remote.status);
   if (!status || !remote.name || !remote.language) return null;
@@ -278,7 +279,16 @@ export function importableTemplate(remote: RemoteTemplate): {
     status,
     waTemplateId: remote.id ?? null,
     rejectionReason: remote.rejected_reason ?? null,
+    quickReplies: contarRespuestasRapidas(remote), // fork: 103
   };
+}
+
+/** fork: 103 — cuántos botones de respuesta rápida trae la plantilla en Meta. */
+export function contarRespuestasRapidas(remote: RemoteTemplate): number {
+  return (remote.components ?? [])
+    .filter((c) => (c.type ?? "").toUpperCase() === "BUTTONS")
+    .flatMap((c) => c.buttons ?? [])
+    .filter((b) => (b.type ?? "").toUpperCase() === "QUICK_REPLY").length;
 }
 
 const TEMPLATE_FIELDS =
@@ -363,7 +373,8 @@ export async function syncTemplates(organizationId: string): Promise<number> {
     // Meta reclasifica la categoría al aprobar (una UTILITY puede volverse
     // MARKETING, lo que cambia el costo por conversación): es autoridad.
     const category = remote.category ?? match.category;
-    if (match.status === status && match.category === category) continue;
+    const quickReplies = contarRespuestasRapidas(remote); // fork: 103
+    if (match.status === status && match.category === category && match.quickReplies === quickReplies) continue;
     await db
       .update(schema.template)
       .set({
@@ -371,6 +382,7 @@ export async function syncTemplates(organizationId: string): Promise<number> {
         category,
         rejectionReason: remote.rejected_reason ?? null,
         waTemplateId: match.waTemplateId ?? remote.id ?? null,
+        quickReplies,
         updatedAt: new Date(),
       })
       .where(eq(schema.template.id, match.id));

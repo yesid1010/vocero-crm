@@ -30,8 +30,14 @@ import {
  * pueden pasar cosas.
  */
 
-/** Cuánto hacia adelante se programan: un poco más que el recordatorio de 24 h. */
-const HORIZONTE_MS = 26 * 3_600_000;
+/**
+ * Cuánto hacia adelante se miran las citas. NO basta con 24 h: el de 24 h de
+ * una cita del lunes cae el domingo y se adelanta al sábado a las 14:59 (≈41 h
+ * antes); con un lunes festivo, la del martes se adelanta igual (≈65 h). Si
+ * la cita no entra al horizonte antes de esa hora, el recordatorio se pierde.
+ * Cinco días cubren el peor caso (puentes y Semana Santa) con margen.
+ */
+export const HORIZONTE_MS = 5 * 24 * 3_600_000;
 const POR_TANDA = 20;
 const LEASE_MS = 2 * 60_000;
 /** Reintentos ante fallo de envío (R9): 1, 5 y 15 minutos. */
@@ -40,6 +46,27 @@ export const ESPERAS_REINTENTO_MS = [60_000, 5 * 60_000, 15 * 60_000];
 export const MAX_POR_DIA = 2;
 
 type Db = ReturnType<typeof getDb>;
+
+/**
+ * PURA. Un payload por botón de respuesta rápida, en el orden de la guía
+ * (Confirmo, Cancelar, Cambiar hora). Meta rechaza el envío si se mandan
+ * parámetros para botones que la plantilla no tiene: sin botones, no va
+ * ninguno (el paciente contesta con texto y lo atiende el agente).
+ */
+export function payloadsParaBotones(reminderId: string, botones: number): string[] | undefined {
+  const todos = [`rc:${reminderId}:confirmar`, `rc:${reminderId}:cancelar`, `rc:${reminderId}:cambiar`];
+  const n = Math.max(0, Math.min(botones, todos.length));
+  return n === 0 ? undefined : todos.slice(0, n);
+}
+
+async function botonesDePlantilla(org: string, templateId: string): Promise<number> {
+  const [t] = await getDb()
+    .select({ n: schema.template.quickReplies })
+    .from(schema.template)
+    .where(scoped(schema.template.organizationId, org, eq(schema.template.id, templateId)))
+    .limit(1);
+  return t?.n ?? 0;
+}
 
 function tiposActivos(cfg: { send24h: boolean; send2h: boolean }): TipoRecordatorio[] {
   return [...(cfg.send24h ? (["24h"] as const) : []), ...(cfg.send2h ? (["2h"] as const) : [])];
@@ -249,7 +276,7 @@ export async function enviarUno(reminderId: string, org: string, now = new Date(
       conversationId: conversation.id,
       templateId: cfg.templateId,
       variables: [nombre, servicio, cuando],
-      buttonPayloads: [`rc:${reminderId}:confirmar`, `rc:${reminderId}:cancelar`, `rc:${reminderId}:cambiar`],
+      buttonPayloads: payloadsParaBotones(reminderId, await botonesDePlantilla(org, cfg.templateId)),
     });
     await marcar({ status: "enviado", sentAt: now, lastError: null, attempts: r.rem.attempts + 1 });
     return "enviado";

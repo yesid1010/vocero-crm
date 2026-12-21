@@ -4,6 +4,7 @@ import { todayInTz } from "@/lib/time/slots";
 import { getBranding } from "@/server/branding";
 import { agendaEnabled } from "@/server/agenda/flag";
 import { agendaProEnabled } from "@/server/agenda-pro/flag";
+import { recordatoriosEnabled } from "@/server/recordatorios/flag";
 import { businessTimezone } from "@/server/analytics/period";
 import { ResultsClient } from "@/components/results/results-client";
 
@@ -31,6 +32,7 @@ export default async function ResultsPage() {
       currency={branding.currency}
       agenda={agendaEnabled()}
       agendaPro={agendaProEnabled()}
+      recordatorios={recordatoriosEnabled()}
       today={todayInTz(new Date(), timezone)}
       timezone={timezone}
     />

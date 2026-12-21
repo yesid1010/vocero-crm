@@ -91,6 +91,7 @@ describe("importableTemplate (065, puerto de la spec 101: importar lo que ya est
       status: "approved",
       waTemplateId: "1234",
       rejectionReason: null,
+      quickReplies: 0, // fork: 103
     });
   });
 

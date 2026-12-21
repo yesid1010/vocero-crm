@@ -409,7 +409,7 @@ export async function processMessagesValue(value: WebhookValue): Promise<void> {
     // fork: 103 — ¿es un botón de un recordatorio? Se resuelve antes de
     // guardar: confirmar y cancelar los contesta el CRM y no despiertan al
     // agente. Un fallo aquí nunca tumba la ingesta.
-    const recordatorio = await prepararRespuestaDeBoton(organizationId, msg).catch((err) => {
+    const recordatorio = await prepararRespuestaDeBoton(organizationId, msg, resolved).catch((err) => {
       console.error("[recordatorios] no pude leer el botón:", err);
       return null;
     });

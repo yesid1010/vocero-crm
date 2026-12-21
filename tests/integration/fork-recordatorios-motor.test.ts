@@ -30,19 +30,22 @@ vi.mock("@/server/inbox/send", async (orig) => {
 const { getSql } = await import("@/lib/db");
 const motor = await import("@/server/recordatorios/motor");
 const respuestas = await import("@/server/recordatorios/respuestas");
+const baja = await import("@/server/recordatorios/baja");
+const metricas = await import("@/server/analytics/fork-recordatorios");
 
 const AHORA = new Date("2027-01-04T19:00:00Z");
 const CITA = "2027-01-05T20:00:00.000Z";
 let sql: Sql;
 const orgs: string[] = [];
 
-async function clinica(opts: { enabled?: boolean; send2h?: boolean } = {}) {
+async function clinica(opts: { enabled?: boolean; send2h?: boolean; botones?: number } = {}) {
   const org = await createOrg(sql);
   orgs.push(org);
   const h = { start: "07:00", end: "19:00" };
   await sql`insert into calendar_settings (id, organization_id, weekly_hours, timezone) values (${id("cal")}, ${org}, ${sql.json({ mon: [h], tue: [h] })}, 'America/Bogota')`;
   const tpl = id("tpl");
-  await sql`insert into template (id, organization_id, name, language, category, body, status) values (${tpl}, ${org}, ${"rec_" + tpl}, 'es', 'UTILITY', 'Hola {{1}}, {{2}} el {{3}}', 'approved')`;
+  await sql`insert into template (id, organization_id, name, language, category, body, status, quick_replies)
+            values (${tpl}, ${org}, ${"rec_" + tpl}, 'es', 'UTILITY', 'Hola {{1}}, {{2}} el {{3}}', 'approved', ${opts.botones ?? 3})`;
   await sql`insert into reminder_settings (id, organization_id, enabled, template_id, send_24h, send_2h)
             values (${id("rset")}, ${org}, ${opts.enabled ?? true}, ${tpl}, true, ${opts.send2h ?? true})`;
   const contact = id("ct");
@@ -118,6 +121,16 @@ describe("programar (reconciliar)", () => {
     expect((await estados(d.org, d.booking)).every((e) => e.status === "anulado")).toBe(true);
   });
 
+  it("una cita del lunes recibe el de 24 h el sábado (no se queda fuera del horizonte)", async () => {
+    const c = await clinica();
+    // Lunes 11 ene 2027 es festivo (Reyes): la cita del martes 12 a las 9:00
+    // tiene su 24 h el lunes festivo → se adelanta al sábado 9 a las 14:59.
+    await sql`update booking set scheduled_at = '2027-01-12T14:00:00Z' where id = ${c.booking}`;
+    await motor.reconciliar(c.org, new Date("2027-01-09T15:00:00Z")); // sábado 10:00
+    const [r24] = await estados(c.org, c.booking);
+    expect(r24).toEqual({ kind: "24h", status: "pendiente", dueAt: "2027-01-09T19:59:00.000Z" });
+  });
+
   it("solo los tipos activados", async () => {
     const c = await clinica({ send2h: false });
     await motor.reconciliar(c.org, AHORA);
@@ -145,6 +158,14 @@ describe("enviar", () => {
     await motor.barrido(new Date("2027-01-04T20:05:00Z"));
     expect(envios.plantillas).toHaveLength(1);
     expect((await estados(c.org, c.booking))[0]!.status).toBe("enviado");
+  });
+
+  it("solo manda payloads para los botones que tiene la plantilla", async () => {
+    const c = await clinica({ botones: 0 });
+    await motor.reconciliar(c.org, AHORA);
+    await motor.barrido(new Date("2027-01-04T20:01:00Z"));
+    expect(envios.plantillas).toHaveLength(1);
+    expect(envios.plantillas[0]!.buttonPayloads).toBeUndefined();
   });
 
   it("si la cita se canceló entre el barrido y el envío, no sale", async () => {
@@ -250,5 +271,73 @@ describe("respuestas del paciente", () => {
     const c = await enviado();
     const otra = await clinica();
     expect(await respuestas.prepararRespuestaDeBoton(otra.org, boton(c.payloads[0]!))).toBeNull();
+  });
+
+  it("rótulo sin payload (otro cliente de WhatsApp) → último recordatorio enviado", async () => {
+    const c = await enviado();
+    const quien = { identity: c.contact };
+    const msg = { type: "button", button: { text: "Confirmo" } };
+    const prep = await respuestas.prepararRespuestaDeBoton(c.org, msg, quien, new Date("2027-01-04T21:00:00Z"));
+    expect(prep).toMatchObject({ accion: "confirmar", bookingId: c.booking, callarAlAgente: true });
+    // Pasadas 48 h del envío ya no se asocia.
+    expect(await respuestas.prepararRespuestaDeBoton(c.org, msg, quien, new Date("2027-01-06T21:00:00Z"))).toBeNull();
+    // Un «cancelar» escrito a mano es conversación, no botón.
+    expect(await respuestas.prepararRespuestaDeBoton(c.org, { type: "text", text: { body: "Cancelar" } }, quien)).toBeNull();
+  });
+});
+
+describe("baja de recordatorios (F3-09)", () => {
+  it("«No quiero recordatorios» da de baja, anula lo pendiente, responde una vez y no despierta al agente", async () => {
+    const c = await clinica();
+    await motor.reconciliar(c.org, AHORA);
+    const msg = { type: "text", text: { body: "No quiero más recordatorios" } };
+    const prep = await respuestas.prepararRespuestaDeBoton(c.org, msg, { identity: c.contact });
+    expect(prep).toEqual({ accion: "baja", contactId: c.contact, callarAlAgente: true });
+    await respuestas.aplicarRespuestaDeBoton(c.org, prep!);
+    expect((await estados(c.org, c.booking)).every((e) => e.status === "anulado")).toBe(true);
+    expect(envios.textos.filter((t) => t.includes("no te enviaremos más recordatorios"))).toHaveLength(1);
+    // Ya dado de baja: el mismo texto sigue el camino normal (lo ve el equipo).
+    expect(await respuestas.prepararRespuestaDeBoton(c.org, msg, { identity: c.contact })).toBeNull();
+    // Y el barrido no le programa nada.
+    await motor.reconciliar(c.org, AHORA);
+    expect((await estados(c.org, c.booking)).every((e) => e.status === "anulado")).toBe(true);
+  });
+
+  it("la recepción la marca y la revierte a mano; otra organización no ve el contacto", async () => {
+    const c = await clinica();
+    expect(await baja.leerBaja(c.org, c.contact)).toEqual({ optOut: false, optOutAt: null });
+    const t = new Date("2027-01-04T19:00:00Z");
+    const r1 = await baja.marcarBaja(c.org, c.contact, true, t);
+    expect(r1).toEqual({ estado: { optOut: true, optOutAt: t.toISOString() }, cambio: true });
+    expect((await baja.marcarBaja(c.org, c.contact, true)).estado.optOutAt).toBe(t.toISOString()); // conserva la primera
+    expect((await baja.marcarBaja(c.org, c.contact, false)).estado).toEqual({ optOut: false, optOutAt: null });
+    await motor.reconciliar(c.org, AHORA);
+    expect((await estados(c.org, c.booking)).map((e) => e.status)).toEqual(["pendiente", "pendiente"]);
+    const otra = await clinica();
+    await expect(baja.leerBaja(otra.org, c.contact)).rejects.toThrow(/No existe/);
+    await expect(baja.marcarBaja(otra.org, c.contact, true)).rejects.toThrow(/No existe/);
+    expect(await baja.leerBaja(c.org, c.contact)).toEqual({ optOut: false, optOutAt: null });
+  });
+});
+
+describe("métricas (F3-11)", () => {
+  it("cuenta citas con y sin recordatorio y los envíos del periodo", async () => {
+    const c = await clinica();
+    const sinRec = id("bk");
+    await sql`insert into booking (id, organization_id, scheduled_at, duration_minutes, contact_id, status)
+              values (${sinRec}, ${c.org}, '2027-01-05T21:00:00Z', 30, ${c.contact}, 'no_show')`;
+    await motor.reconciliar(c.org, AHORA);
+    await sql`update booking_reminder set status = 'anulado' where booking_id = ${sinRec}`;
+    await motor.barrido(new Date("2027-01-04T20:01:00Z"));
+    await sql`update booking set confirmed_at = now(), confirmed_via = 'paciente', status = 'realizada' where id = ${c.booking}`;
+    const period = {
+      start: new Date("2027-01-05T05:00:00Z"),
+      end: new Date("2027-01-06T05:00:00Z"),
+      dto: { from: "2027-01-05", to: "2027-01-05" },
+    } as unknown as Parameters<typeof metricas.bloqueRecordatorios>[1];
+    const m = await metricas.bloqueRecordatorios(c.org, period);
+    expect(m.conRecordatorio).toMatchObject({ citas: 1, confirmadas: 1, confirmadasPorPaciente: 1, realizadas: 1 });
+    expect(m.sinRecordatorio).toMatchObject({ citas: 1, inasistencias: 1, tasaInasistencia: 1 });
+    expect(m.envios.enviados).toBe(1);
   });
 });

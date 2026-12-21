@@ -31,8 +31,22 @@ Cambios propios sobre Vocero CRM. Los del autor siguen en `CHANGELOG.md`.
   y responde una sola vez; «Cancelar» la cancela y libera el hueco; «Cambiar
   hora» la atiende el agente (si no hay agente, pasa a la recepción con
   nota). Confirmar y cancelar no despiertan al agente: no hay doble respuesta.
-- **Fallos de Meta** (F3-10, base): reintentos a 1, 5 y 15 min; luego
-  `fallido` y nota del sistema en la conversación.
+- **Fallos de Meta** (F3-10): reintentos a 1, 5 y 15 min; luego `fallido` y
+  nota del sistema en la conversación.
+- **Baja** (F3-09): «No quiero recordatorios» (frase exacta) da de baja y lo
+  confirma al paciente; la recepción la ve, marca o revierte en el panel del
+  contacto. El rótulo de un botón sin payload se resuelve contra el último
+  recordatorio enviado (48 h).
+- **Botones según la plantilla**: al sincronizar se guarda cuántas respuestas
+  rápidas tiene (migración 0041, `template.quick_replies`) y solo se mandan
+  esos payloads (Meta rechaza de más). Ajustes avisa si faltan; la guía ahora
+  dice crearla en Meta y sincronizarla (Vocero no crea botones).
+- **Horizonte de 5 días**: con 26 h, el de 24 h de una cita del lunes (que se
+  adelanta al sábado) nunca se programaba.
+- **Métricas** (F3-11): Resultados → «Recordatorios de cita»: confirmación e
+  inasistencia con y sin recordatorio, y cómo salieron los envíos.
+- **E2E** (F3-12): `pnpm test:e2e:recordatorios`, 40/40 con la bandera y 5/5
+  sin ella.
 
 ### Agenda multiprofesional (spec 102, en curso)
 

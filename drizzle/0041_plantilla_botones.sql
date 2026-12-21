@@ -1,0 +1,1 @@
+ALTER TABLE "template" ADD COLUMN "quick_replies" integer DEFAULT 0 NOT NULL;
