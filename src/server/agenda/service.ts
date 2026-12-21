@@ -694,7 +694,8 @@ async function getContactName(
  * operación. Escribir el UPDATE aquí no truena, solo hace que las gráficas
  * mientan meses después — y hay un test de vigilancia que lo impide.
  */
-async function advanceLeadStage(
+// fork: 102 — exportada para que la agenda multiprofesional avance el lead igual.
+export async function advanceLeadStage(
   organizationId: string,
   contactId: string,
   source: "bot" | "dueno"
@@ -767,16 +768,22 @@ export async function hasActiveBooking(
   return rows.length > 0;
 }
 
-/** 23505 = unique_violation de Postgres. */
+/**
+ * 23505 = unique_violation de Postgres.
+ * fork: 102 — también 23P01 (exclusion_violation): en agenda multiprofesional
+ * los choques los cierran las EXCLUDE, y reactivar una cita (`markBookingStatus`)
+ * encima de otra debe responder `slot_taken`, no un 500.
+ */
+const SLOT_CONFLICT_CODES = new Set(["23505", "23P01"]);
 function isUniqueViolation(err: unknown): boolean {
   if (typeof err !== "object" || err === null) return false;
   const code = (err as { code?: unknown }).code;
-  if (code === "23505") return true;
+  if (typeof code === "string" && SLOT_CONFLICT_CODES.has(code)) return true;
   // Drizzle envuelve el error del driver: el código real viaja en `cause`.
   const cause = (err as { cause?: unknown }).cause;
-  return (
-    typeof cause === "object" &&
-    cause !== null &&
-    (cause as { code?: unknown }).code === "23505"
-  );
+  const causeCode =
+    typeof cause === "object" && cause !== null
+      ? (cause as { code?: unknown }).code
+      : undefined;
+  return typeof causeCode === "string" && SLOT_CONFLICT_CODES.has(causeCode);
 }
