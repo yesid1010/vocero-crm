@@ -36,10 +36,18 @@ Cambios propios sobre Vocero CRM. Los del autor siguen en `CHANGELOG.md`.
   profesional) antes de responder `slot_taken` (409) con alternativas. Mover
   es un solo UPDATE: si falla, la cita queda intacta, conserva su duración
   original y prefiere su sillón actual.
+- **API de administración** (F2-08): `/api/agenda-pro/*` para profesionales,
+  unidades y servicios, y sus asignaciones. Ver todo el equipo, cambiar solo
+  owner/admin; el propio profesional vinculado puede cambiar SU horario.
+  Documentada en `docs/agenda-pro.md`.
+- **Seguridad**: `PUT /api/calendar/settings` (horario y conector de la
+  agenda) ahora exige owner/admin; antes lo podía cambiar cualquier miembro.
+  La prueba de regresión de permisos ahora vigila también la agenda y el
+  catálogo.
 - **Reactivar una cita sobre otra ya no da 500**: `markBookingStatus` traduce
   también el 23P01 a `slot_taken`.
 - **Pruebas contra Postgres real**: nuevo `pnpm test:db`
-  (`vitest.integration.config.ts`, carpeta `tests/integration/`), 54 casos,
+  (`vitest.integration.config.ts`, carpeta `tests/integration/`), 72 casos,
   incluida una carrera de 50 reservas simultáneas.
 
 ### Seguridad

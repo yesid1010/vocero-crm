@@ -8,7 +8,12 @@ import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
 import { describe, expect, it } from "vitest";
 
-const RAIZ = join(process.cwd(), "src/app/api/settings");
+const API = join(process.cwd(), "src/app/api");
+/**
+ * Carpetas de configuración que se vigilan. fork: 102 — se suman la agenda
+ * (horario y conector) y el catálogo de la agenda multiprofesional.
+ */
+const RAICES = ["settings", "calendar/settings", "agenda-pro"];
 
 /** Envoltorios que ya exigen poder configurar. */
 const ENVOLTORIOS_SEGUROS = ["withConfigAuth", "withApiSettingsAuth"];
@@ -23,10 +28,21 @@ const CON_CHEQUEO_INTERNO: Record<string, string> = {
   "whatsapp/embedded/app/route.ts PUT|DELETE": "canConfigure(session.role)",
   "webhook/eventos/route.ts POST": "canConfigure(session.role)",
   "team/route.ts POST": 'session.role !== "owner"',
+  // fork: 102 — el profesional vinculado también puede cambiar SU horario.
+  "agenda-pro/professionals/[id]/hours/route.ts PUT": "canConfigure(session.role) ||",
 };
 
 /** GET que exponen secretos y por eso también exigen configurar. */
 const LECTURAS_PROTEGIDAS = ["webhook/route.ts"];
+
+/**
+ * Rutas de `settings/` se nombran sin prefijo (como antes de la fork 102) para
+ * no reescribir las excepciones; las demás llevan su carpeta.
+ */
+function nombreRel(p: string): string {
+  const rel = relative(API, p).split("\\").join("/");
+  return rel.startsWith("settings/") ? rel.slice("settings/".length) : rel;
+}
 
 function rutas(dir: string): string[] {
   return readdirSync(dir).flatMap((nombre) => {
@@ -51,14 +67,20 @@ function excepcion(rel: string, metodo: string): string | undefined {
   return undefined;
 }
 
-const archivos = rutas(RAIZ).map((p) => ({
-  rel: relative(RAIZ, p).split("\\").join("/"),
+const archivos = RAICES.flatMap((r) => rutas(join(API, r))).map((p) => ({
+  rel: nombreRel(p),
   codigo: readFileSync(p, "utf8"),
 }));
 
 describe("permisos de Ajustes", () => {
   it("encuentra las rutas de Ajustes", () => {
     expect(archivos.length).toBeGreaterThan(20);
+  });
+
+  it("vigila también la agenda y el catálogo multiprofesional (fork 102)", () => {
+    const rels = archivos.map((a) => a.rel);
+    expect(rels).toContain("calendar/settings/route.ts");
+    expect(rels.filter((r) => r.startsWith("agenda-pro/")).length).toBeGreaterThanOrEqual(8);
   });
 
   for (const { rel, codigo } of archivos) {

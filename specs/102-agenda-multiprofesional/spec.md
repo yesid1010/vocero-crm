@@ -199,8 +199,12 @@ Con `EXCLUDE` la base rechaza **cualquier solapamiento**.
   motivos de bloqueo; solo huecos y nombre del profesional.
 - La migración es **aditiva**: columnas NULL y tablas nuevas. Reversible con un
   `down` probado.
-- Auditoría: crear/desactivar profesional o servicio queda en el log de
-  eventos existente.
+- Auditoría: Vocero no tiene hoy un log de auditoría de cambios de
+  configuración. Queda para la Fase 5 (seguridad), junto con el resto de la
+  auditoría; no se improvisa uno solo para esta tabla.
+- Fork 102 también cierra un hueco previo: `PUT /api/calendar/settings`
+  (horario y conector de la agenda) lo podía cambiar cualquier miembro; ahora
+  exige owner/admin.
 
 ## Casos borde
 
