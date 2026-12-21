@@ -86,10 +86,15 @@ cuando `AGENDA_PRO` está encendida:
 Con `AGENDA_PRO` apagada, `serviceId` y `professionalId` se ignoran: los
 cerebros que ya existen siguen funcionando sin cambios.
 
-### Límite actual con Nea
+### Compatibilidad con Nea
 
-Nea (`kevinrivm/nea-agent`) en modo raíz todavía no manda `serviceId` ni el
-profesional al CRM: con `AGENDA_PRO` agenda siempre el **servicio por
-defecto** con el profesional que asigna el reparto, y sí sabe responder sobre
-servicios y precios por el conocimiento. Para que agende cualquier servicio y
-con el profesional que pida el paciente hay que adaptar Nea (tarea del plan).
+- El contexto (`GET /api/bot/context`) trae `booking.agendas` con cada
+  profesional y lo que atiende: Nea ya usa ese formato para preguntar «¿con
+  quién?» y para consultar `propose_slots(profesional)`.
+- Cada hueco trae `agenda: { id, name }`: Nea lo pone en la etiqueta («martes
+  10:00 con Dra. Ana»).
+- La oferta registra servicio y profesional por instante: al reservar, si el
+  cerebro no repite `serviceId` ni `professionalId`, la cita queda con lo que
+  se le ofreció al paciente.
+- Nea necesita mandar `serviceId` y `agendaId` al pedir horarios: eso vive en
+  el fork `yesid1010/nea-agent`.

@@ -274,6 +274,13 @@
       "when": 1797886850574,
       "tag": "0038_servicio_por_defecto",
       "breakpoints": true
+    },
+    {
+      "idx": 39,
+      "version": "7",
+      "when": 1797887773185,
+      "tag": "0039_oferta_con_servicio",
+      "breakpoints": true
     }
   ]
 }

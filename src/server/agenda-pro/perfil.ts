@@ -86,3 +86,28 @@ export function renderAgendaKb(agenda: AgendaParaCerebro): string {
     "Antes de ofrecer horarios, pregunta qué servicio necesita el paciente. Cada servicio dura distinto y no todos los profesionales los atienden. No inventes servicios ni precios que no estén en esta lista.",
   ].join("\n");
 }
+
+export type AgendaDelContexto = { id: string; name: string; description: string };
+
+/**
+ * F2-10b — `booking.agendas` del contexto: el mismo formato que ya manda
+ * Vocero Cloud y que Nea sabe leer (prompt «con quién», herramienta
+ * `propose_slots(profesional)`). Un profesional por agenda; la descripción
+ * dice qué atiende para que el agente no elija por el paciente a alguien que
+ * no hace lo que pidió. Solo profesionales activos con al menos un servicio.
+ */
+export async function agendasParaContexto(organizationId: string): Promise<AgendaDelContexto[] | null> {
+  const agenda = await agendaParaCerebro(organizationId);
+  if (!agenda) return null;
+  const pros = new Map<string, { name: string; servicios: string[] }>();
+  for (const s of agenda.services) {
+    for (const p of s.professionals) {
+      const e = pros.get(p.id) ?? { name: p.name, servicios: [] };
+      e.servicios.push(s.name);
+      pros.set(p.id, e);
+    }
+  }
+  return [...pros.entries()]
+    .map(([id, p]) => ({ id, name: p.name, description: `Atiende: ${p.servicios.join(", ")}` }))
+    .sort((a, b) => a.name.localeCompare(b.name, "es"));
+}

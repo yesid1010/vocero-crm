@@ -7,6 +7,7 @@ import { findContactByIdentity } from "@/server/inbox/identity";
 import { isWindowOpen, windowRemainingMs } from "@/server/inbox/window";
 import { windowMsFor } from "@/server/channels/capabilities";
 import { citasParaContexto } from "@/server/agenda/context";
+import { agendasParaContexto } from "@/server/agenda-pro/perfil";
 import { anuncioDelContacto } from "@/server/attribution/store";
 import { siguientesDelLead } from "@/server/bot/stage";
 
@@ -102,7 +103,7 @@ export async function GET(req: Request) {
     return apiError(404, "not_found", "Conversación no encontrada");
   }
 
-  const [leadRows, booking, anuncio] = await Promise.all([
+  const [leadRows, citas, anuncio, agendas] = await Promise.all([
     db
       .select({ lead: schema.lead, stage: schema.pipelineStage })
       .from(schema.lead)
@@ -119,7 +120,14 @@ export async function GET(req: Request) {
       .limit(1),
     citasParaContexto(organizationId, contact.id),
     anuncioDelContacto(organizationId, contact.id),
+    // fork: 102 — con AGENDA_PRO, con quién se puede agendar (formato de
+    // Vocero Cloud que Nea ya lee). null sin la bandera: nada cambia.
+    agendasParaContexto(organizationId).catch((err) => {
+      console.error("[agenda-pro] no pude leer los profesionales para el contexto:", err);
+      return null;
+    }),
   ]);
+  const booking = citas && agendas && agendas.length > 0 ? { ...citas, agendas } : citas;
   const nextStages = leadRows[0]
     ? await siguientesDelLead(organizationId, leadRows[0].lead.stageId)
     : [];

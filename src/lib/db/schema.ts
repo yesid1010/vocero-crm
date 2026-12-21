@@ -1038,6 +1038,11 @@ export const offeredSlot = pgTable(
     startUtc: timestamp("start_utc").notNull(),
     /** La etiqueta EXACTA que se le mostró al cliente. */
     label: text("label").notNull(),
+    // fork: 102 — F2-10b. Con AGENDA_PRO, PARA QUÉ servicio y CON QUIÉN se
+    // ofreció esa hora. Así reservar no depende de que el cerebro recuerde y
+    // repita el servicio: la cita queda con lo que se le dijo al paciente.
+    serviceId: text("service_id"),
+    professionalId: text("professional_id"),
     offeredAt: timestamp("offered_at").notNull().defaultNow(),
   },
   (t) => [index("offered_slot_conv_idx").on(t.conversationId, t.startUtc)]

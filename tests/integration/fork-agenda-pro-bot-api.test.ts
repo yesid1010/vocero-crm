@@ -161,10 +161,13 @@ describe("POST/PATCH /api/bot/bookings con AGENDA_PRO", () => {
     expect(row).toEqual({ professional_id: c.b, service_id: c.svc, source: "ai", contact_id: c.contact });
   });
 
-  it("sin serviceId ⇒ 422 service_required; instante no ofrecido ⇒ 409 slot_not_offered", async () => {
+  it("sin serviceId: usa el de la oferta; sin oferta ni servicio por defecto ⇒ 422; no ofrecido ⇒ 409", async () => {
     const c = await clinica();
     const body = await (await get({ conversationId: c.conv, serviceId: c.svc })).json();
-    const sinServicio = await send("POST", { conversationId: c.conv, startUtc: body.slots[0].startUtc });
+    // F2-10b: la oferta recuerda el servicio, así que no hace falta repetirlo.
+    const deLaOferta = await send("POST", { conversationId: c.conv, startUtc: body.slots[0].startUtc });
+    expect(deLaOferta.status).toBe(201);
+    const sinServicio = await send("POST", { conversationId: c.conv, startUtc: "2027-01-08T16:45:00.000Z" });
     expect(sinServicio.status).toBe(422);
     expect((await sinServicio.json()).error.code).toBe("service_required");
     const noOfrecido = await send("POST", { conversationId: c.conv, startUtc: "2027-01-08T16:45:00.000Z", serviceId: c.svc });
