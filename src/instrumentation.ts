@@ -17,5 +17,8 @@ export async function register(): Promise<void> {
     await encryptLegacySecrets();
     resumeDispatch();
     resumeWebhooks();
+    // fork: 103 — recordatorios de cita (solo con RECORDATORIOS=on).
+    const { iniciarRecordatorios } = await import("./server/recordatorios/worker");
+    iniciarRecordatorios();
   }
 }

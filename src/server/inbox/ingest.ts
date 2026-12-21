@@ -26,6 +26,7 @@ import { registrarAnuncioDeOrigen } from "@/server/attribution/store";
 import { onLeadActivity } from "@/server/inbox/lead-activity";
 import { despachoActivo } from "@/server/brains/config";
 import { despacharAlCerebro } from "@/server/dispatch/encolar";
+import { aplicarRespuestaDeBoton, prepararRespuestaDeBoton } from "@/server/recordatorios/respuestas";
 import { pausarIaPorRespuestaManual } from "@/server/inbox/pausa-manual";
 import { devolverALaIaSiToca } from "@/server/inbox/reactivacion";
 import { registrarReaccionWhatsApp } from "@/server/inbox/reacciones";
@@ -405,6 +406,13 @@ export async function processMessagesValue(value: WebhookValue): Promise<void> {
       );
       continue;
     }
+    // fork: 103 — ¿es un botón de un recordatorio? Se resuelve antes de
+    // guardar: confirmar y cancelar los contesta el CRM y no despiertan al
+    // agente. Un fallo aquí nunca tumba la ingesta.
+    const recordatorio = await prepararRespuestaDeBoton(organizationId, msg).catch((err) => {
+      console.error("[recordatorios] no pude leer el botón:", err);
+      return null;
+    });
     await ingestInboundMessage({
       organizationId,
       identity: resolved,
@@ -417,7 +425,13 @@ export async function processMessagesValue(value: WebhookValue): Promise<void> {
       // 018: normalizado aquí, en el adaptador del canal; la ingesta no sabe
       // de qué forma lo mandó Meta.
       anuncio: anuncioDeWhatsapp(msg.referral),
+      ...(recordatorio?.callarAlAgente ? { despertar: false } : {}),
     });
+    if (recordatorio) {
+      await aplicarRespuestaDeBoton(organizationId, recordatorio).catch((err) =>
+        console.error("[recordatorios] no pude aplicar la respuesta:", err)
+      );
+    }
   }
 }
 

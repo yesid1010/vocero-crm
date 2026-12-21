@@ -16,6 +16,23 @@ Cambios propios sobre Vocero CRM. Los del autor siguen en `CHANGELOG.md`.
   Recordatorios (plantilla aprobada, 24 h / 2 h, guía para crearla en Meta).
   Solo owner/admin. Migración 0040 (`reminder_settings`, `booking_reminder`,
   `contact.reminder_opt_out_at`).
+- **Festivos y horario** (F3-04): festivos de Colombia calculados (Ley
+  Emiliani y los que dependen de la Pascua), sin tabla que mantener. Si la
+  hora ideal cae fuera de horario se adelanta al último momento permitido;
+  si ya no da, se omite. Un envío atrasado nunca sale fuera de la ventana.
+- **Programador por reconciliación** (F3-05): cada minuto se deja
+  `booking_reminder` como debe estar según la hora ACTUAL de cada cita: mover
+  reprograma, cancelar anula. No engancha ningún camino del autor, así que no
+  puede quedar un recordatorio huérfano.
+- **Envío sin duplicados** (F3-06): toma con lease y `FOR UPDATE SKIP LOCKED`;
+  se re-valida la cita justo antes de enviar; máximo 2 por paciente al día.
+  Plantilla con 3 botones de respuesta rápida (`rc:<id>:<acción>`).
+- **Respuestas del paciente** (F3-07/08): «Confirmo» marca la cita confirmada
+  y responde una sola vez; «Cancelar» la cancela y libera el hueco; «Cambiar
+  hora» la atiende el agente (si no hay agente, pasa a la recepción con
+  nota). Confirmar y cancelar no despiertan al agente: no hay doble respuesta.
+- **Fallos de Meta** (F3-10, base): reintentos a 1, 5 y 15 min; luego
+  `fallido` y nota del sistema en la conversación.
 
 ### Agenda multiprofesional (spec 102, en curso)
 
