@@ -1,0 +1,27 @@
+# fork: 104 — F4-03. El Caddy compartido: HTTPS automático para todas las
+# clínicas. Cada clínica agrega su archivo en ./clinicas/<slug>.caddy.
+services:
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      CORREO_ACME: ${CORREO_ACME}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./clinicas:/etc/caddy/clinicas:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    networks:
+      - proxy
+
+volumes:
+  caddy_data:
+  caddy_config:
+
+networks:
+  proxy:
+    name: vocero_proxy
+    external: true

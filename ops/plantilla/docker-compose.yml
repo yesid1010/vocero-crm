@@ -1,0 +1,62 @@
+# fork: 104 — F4-03. UNA clínica: CRM + Nea + Postgres. La genera
+# ops/nueva-clinica.sh en /srv/vocero/clinicas/<slug>/ con su .env.
+# El HTTPS lo pone el Caddy compartido del servidor (ops/servidor/), que le
+# habla a `app` por la red `vocero_proxy` con el alias <slug>-app.
+services:
+  app:
+    image: vocero-fork-crm:actual
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      DATABASE_URL: postgresql://postgres:${POSTGRES_PASSWORD}@postgres:5432/vocero
+      BRAIN_HEALTH_URL: http://nea:8000/health
+      BRAIN_DISPATCH_URL: http://nea:8000/vocero/dispatch
+    volumes:
+      - app_data:/data
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      default: {}
+      proxy:
+        aliases:
+          - ${SLUG}-app
+
+  nea:
+    image: vocero-fork-nea:actual
+    restart: unless-stopped
+    environment:
+      CRM_BASE_URL: http://app:3000
+      CRM_BOT_API_KEY: ${BOT_API_KEY}
+      DATABASE_URL: postgresql://postgres:${POSTGRES_PASSWORD}@postgres:5432/vocero
+      DATABASE_SCHEMA: nea
+      AGENT_TIMEZONE: America/Bogota
+      LLM_MODEL: ${LLM_MODEL:-z-ai/glm-5.3-flash}
+      ALLOWED_WA_IDS: ${ALLOWED_WA_IDS:-}
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: vocero
+    volumes:
+      - pg:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d vocero"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  pg:
+  app_data:
+
+networks:
+  proxy:
+    name: vocero_proxy
+    external: true

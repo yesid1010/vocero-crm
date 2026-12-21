@@ -106,7 +106,7 @@ export function RecordatoriosAjustes({ puedeEditar }: { puedeEditar: boolean }) 
               {botones === 0
                 ? "Esta plantilla no tiene botones: el paciente tendrá que contestar escribiendo."
                 : `Esta plantilla tiene ${botones} botón(es) de 3: solo funcionarán los primeros.`}{" "}
-              Si la acabas de cambiar en Meta, pulsa «Sincronizar» en Plantillas.
+              Si la acabas de cambiar en Meta, abre Plantillas (o pulsa «Actualizar estado») para traer el cambio.
             </p>
           )}
         </div>
@@ -134,7 +134,7 @@ export function RecordatoriosAjustes({ puedeEditar }: { puedeEditar: boolean }) 
             </li>
             <li>
               Créala en el <b>Administrador de WhatsApp de Meta</b> (los botones no se pueden agregar desde Vocero) y,
-              cuando Meta la apruebe, pulsa <b>Sincronizar</b> en Plantillas para traerla.
+              cuando Meta la apruebe, abre <b>Plantillas</b> (se sincroniza sola, o pulsa «Actualizar estado») para traerla.
             </li>
           </ol>
         </details>
