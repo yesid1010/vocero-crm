@@ -4,6 +4,19 @@ Cambios propios sobre Vocero CRM. Los del autor siguen en `CHANGELOG.md`.
 
 ## Sin publicar
 
+### Operación (F4-03 a F4-06)
+
+- **Despliegue** (`ops/`): `preparar-servidor.sh` (Docker, firewall, imágenes
+  del fork, Caddy compartido, cron), `nueva-clinica.sh` (una clínica =
+  CRM + Nea + Postgres con secretos propios y HTTPS en `<slug>.<dominio>`),
+  `actualizar.sh` (con `--volver`).
+- **Copias** cifradas con age a Backblaze B2, diarias, con retención, sha256
+  y `restaurar.sh` (`--verificar` = simulacro sin tocar la clínica).
+- **Monitoreo**: `vigilar.sh` (salud, cola de webhooks, edad de la copia),
+  correo solo al cambiar de estado; UptimeRobot para la caída del servidor.
+- **Manuales**: `docs/operacion.md` y `docs/manual-incorporacion.md`.
+- **Pruebas**: `pnpm test:ops`, 45/45 (sin Docker; Postgres real).
+
 ### Kit odontológico y freno clínico (spec 104)
 
 - **Rol «Recepción odontológica»** (F4-01): instrucciones de recepción dental,

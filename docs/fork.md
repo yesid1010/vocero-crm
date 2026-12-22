@@ -61,3 +61,8 @@ Correrlas antes de cada PR que toque `src/lib/db/schema.ts` o `drizzle/`.
 - `main` protegida: solo entra por pull request (sin CI de pago: el hook `pre-push` local es la compuerta).
 - Una rama por tarea del plan: `f1-02-permisos-ajustes`, `f2-04-exclusion-reservas`, etc.
 - Cada PR cumple la Definition of Done del plan de trabajo.
+
+## Operación y clientes
+
+- Servidor de clínicas (despliegue, copias, monitoreo): [operacion.md](operacion.md) · scripts en `ops/` · pruebas `pnpm test:ops`.
+- Incorporar un consultorio paso a paso: [manual-incorporacion.md](manual-incorporacion.md).

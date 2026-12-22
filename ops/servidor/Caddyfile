@@ -1,0 +1,6 @@
+# fork: 104 — F4-03. Una línea por clínica en ./clinicas/<slug>.caddy.
+{
+	email {$CORREO_ACME}
+}
+
+import /etc/caddy/clinicas/*.caddy
