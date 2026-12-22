@@ -89,6 +89,11 @@ async function preparar() {
     r = await api("/api/auth/sign-up/email", { method: "POST", body: JSON.stringify({ email: EMAIL, password: PASSWORD, name: "Operador E2E" }) });
   }
   ok("login del operador", r.res.ok, r.res.ok ? "" : `${JSON.stringify(r.json)} — en tu instancia, pasa E2E_EMAIL y E2E_PASSWORD`);
+  if (!r.res.ok) {
+    // Sin sesión todo lo demás da 401: mejor parar aquí que seguir en rojo.
+    console.log("\nNo pude entrar. Usa el correo y la clave con los que entras al CRM.");
+    process.exit(1);
+  }
   const actual = (await api("/api/settings/whatsapp")).json?.connection;
   if (actual?.phoneNumberId) {
     PN = actual.phoneNumberId;
