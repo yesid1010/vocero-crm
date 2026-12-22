@@ -4,6 +4,12 @@ Cambios propios sobre Vocero CRM. Los del autor siguen en `CHANGELOG.md`.
 
 ## Sin publicar
 
+### Menú lateral con nombres
+
+- En escritorio, el menú muestra el nombre de cada sección junto al icono
+  (también la marca, el sonido y la cuenta). «Solo iconos» lo pliega para
+  ganar espacio; la elección se recuerda en el navegador.
+
 ### Seguridad: dependencias
 
 - `overrides` en `pnpm-workspace.yaml` para 8 dependencias transitivas y

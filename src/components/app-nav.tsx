@@ -5,7 +5,7 @@ import { useEnCliente } from "@/components/use-navegador";
 import { useCargar } from "@/components/use-cargar";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { AlertTriangle, Bell, BellOff, LogOut, X } from "lucide-react";
+import { AlertTriangle, Bell, BellOff, LogOut, PanelLeftClose, PanelLeftOpen, X } from "lucide-react";
 import { BrandTile } from "@/components/brand-mark";
 import { BotonInstalar } from "@/components/pwa";
 import { BotonActivarAvisos } from "@/components/activar-avisos";
@@ -292,6 +292,12 @@ export function AppNav({
       role={role}
       apariencia={apariencia}
       campana={campana}
+      sonido={sonido}
+      onSonido={() => {
+        const v = !sonido;
+        setSonido(v);
+        guardarSonido(v);
+      }}
       version={versionTexto}
       versionTitulo={versionTitulo}
       onSalir={() => void salir()}
@@ -404,6 +410,16 @@ export function AppNav({
   );
 }
 
+/** fork: menú con nombres — dónde se recuerda si el riel va plegado. */
+const CLAVE_RIEL = "vocero:riel";
+function leerRiel(): boolean {
+  try {
+    return window.localStorage.getItem(CLAVE_RIEL) !== "iconos";
+  } catch {
+    return true;
+  }
+}
+
 /**
  * 061 · D2 — El riel de iconos del escritorio: la marca arriba, las mismas
  * entradas del menú (según rol y banderas) como botones redondos, y abajo la
@@ -418,6 +434,8 @@ function Riel({
   role,
   apariencia,
   campana,
+  sonido,
+  onSonido,
   version,
   versionTitulo,
   onSalir,
@@ -430,12 +448,31 @@ function Riel({
   role: string;
   apariencia: Apariencia;
   campana: React.ReactNode;
+  /** fork: menú con nombres — con nombres, la campana es un renglón más. */
+  sonido: boolean;
+  onSonido: () => void;
   version: React.ReactNode;
   versionTitulo: string;
   onSalir: () => void;
 }) {
   const [cuenta, setCuenta] = useState(false);
   const cuentaRef = useRef<HTMLDivElement>(null);
+  // fork: menú con nombres — el riel muestra el nombre de cada sección junto
+  // al icono; se puede plegar a solo iconos para ganar espacio (la Bandeja usa
+  // tres columnas). La elección se recuerda en este navegador.
+  const enCliente = useEnCliente();
+  const conNombresAlMontar = useMemo(() => (enCliente ? leerRiel() : true), [enCliente]);
+  const [conNombresElegido, setConNombres] = useState<boolean | null>(null);
+  const conNombres = conNombresElegido ?? conNombresAlMontar;
+  const alternarNombres = () => {
+    const siguiente = !conNombres;
+    setConNombres(siguiente);
+    try {
+      window.localStorage.setItem(CLAVE_RIEL, siguiente ? "nombres" : "iconos");
+    } catch {
+      // Sin almacenamiento (modo privado estricto): vale solo para esta visita.
+    }
+  };
   useEffect(() => {
     if (!cuenta) return;
     const fuera = (e: MouseEvent) => {
@@ -454,6 +491,35 @@ function Riel({
 
   const boton = (item: NavItem) => {
     const active = isNavActive(pathname, item.href);
+    const contador = item.badge && unread > 0 && (
+      <span
+        className={cn(
+          "flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-brand px-1 text-[10px] font-bold text-brand-fg",
+          !conNombres && "absolute -right-1 -top-1"
+        )}
+      >
+        {unread > 99 ? "99+" : unread}
+      </span>
+    );
+    if (conNombres) {
+      // fork: menú con nombres — renglón con icono y nombre; activo, relleno.
+      return (
+        <Link
+          key={item.href}
+          href={item.href}
+          aria-current={active ? "page" : undefined}
+          className={cn(
+            "flex h-11 w-full items-center gap-3 rounded-full px-3.5 text-[13.5px] font-semibold transition-colors",
+            "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+            active ? "bg-riel-activo text-riel-activo-texto" : "text-text-2 hover:bg-accent hover:text-foreground"
+          )}
+        >
+          <item.icon className="h-[19px] w-[19px] shrink-0" strokeWidth={1.8} aria-hidden />
+          <span className="min-w-0 flex-1 truncate">{item.label}</span>
+          {contador}
+        </Link>
+      );
+    }
     return (
       <Link
         key={item.href}
@@ -470,11 +536,7 @@ function Riel({
         )}
       >
         <item.icon className="h-[19px] w-[19px]" strokeWidth={1.8} aria-hidden />
-        {item.badge && unread > 0 && (
-          <span className="absolute -right-1 -top-1 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-brand px-1 text-[10px] font-bold text-brand-fg">
-            {unread > 99 ? "99+" : unread}
-          </span>
-        )}
+        {contador}
       </Link>
     );
   };
@@ -482,21 +544,75 @@ function Riel({
   return (
     <nav
       aria-label="Secciones"
-      className="tarjeta hidden w-[76px] shrink-0 flex-col items-center py-4 lg:flex"
+      className={cn(
+        "tarjeta hidden shrink-0 flex-col py-4 lg:flex",
+        conNombres ? "w-[208px] items-stretch px-3" : "w-[76px] items-center"
+      )}
     >
-      <Link href="/inbox" aria-label={branding.name} title={branding.name} className="rounded-[14px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
-        <BrandTile branding={branding} className="h-11 w-11 rounded-[14px] text-[18px]" />
+      <Link
+        href="/inbox"
+        aria-label={branding.name}
+        title={branding.name}
+        className={cn(
+          "flex items-center gap-3 rounded-[14px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+          conNombres && "px-0.5"
+        )}
+      >
+        <BrandTile branding={branding} className="h-11 w-11 shrink-0 rounded-[14px] text-[18px]" />
+        {conNombres && <span className="min-w-0 truncate text-[15px] font-bold text-foreground">{branding.name}</span>}
       </Link>
-      <div className="mt-7 flex min-h-0 flex-1 flex-col items-center gap-2.5 overflow-y-auto">
+      <div className={cn("mt-7 flex min-h-0 flex-1 flex-col gap-2.5 overflow-y-auto", conNombres ? "items-stretch" : "items-center")}>
         {groups.map((g, i) => (
-          <div key={g.title ?? i} className="flex flex-col items-center gap-2.5">
-            {i > 0 && <span className="my-0.5 h-px w-6 bg-border" aria-hidden />}
+          <div key={g.title ?? i} className={cn("flex flex-col gap-2.5", conNombres ? "items-stretch" : "items-center")}>
+            {i > 0 && <span className={cn("my-0.5 h-px bg-border", conNombres ? "mx-3.5" : "w-6")} aria-hidden />}
             {g.items.map(boton)}
           </div>
         ))}
       </div>
-      <div className="mt-3 flex flex-col items-center gap-2.5">
-        <span className="flex h-11 w-11 items-center justify-center">{campana}</span>
+      <div className={cn("mt-3 flex flex-col gap-2.5", conNombres ? "items-stretch" : "items-center")}>
+        {/* fork: menú con nombres — plegar o desplegar los nombres. */}
+        <button
+          type="button"
+          onClick={alternarNombres}
+          aria-label={conNombres ? "Ocultar los nombres del menú" : "Mostrar los nombres del menú"}
+          title={conNombres ? "Ocultar los nombres del menú" : "Mostrar los nombres del menú"}
+          aria-pressed={conNombres}
+          className={cn(
+            "flex h-11 items-center rounded-full text-text-3 transition-colors hover:bg-accent hover:text-foreground",
+            "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+            conNombres ? "w-full gap-3 px-3.5 text-[13px] font-semibold" : "w-11 justify-center"
+          )}
+        >
+          {conNombres ? (
+            <>
+              <PanelLeftClose className="h-[19px] w-[19px] shrink-0" strokeWidth={1.8} aria-hidden />
+              Solo iconos
+            </>
+          ) : (
+            <PanelLeftOpen className="h-[19px] w-[19px]" strokeWidth={1.8} aria-hidden />
+          )}
+        </button>
+        {conNombres ? (
+          <button
+            type="button"
+            onClick={onSonido}
+            aria-pressed={sonido}
+            title={sonido ? "Silenciar el sonido de mensajes nuevos" : "Activar el sonido de mensajes nuevos"}
+            className={cn(
+              "flex h-11 w-full items-center gap-3 rounded-full px-3.5 text-[13px] font-semibold text-text-3 transition-colors hover:bg-accent hover:text-foreground",
+              "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            )}
+          >
+            {sonido ? (
+              <Bell className="h-[19px] w-[19px] shrink-0" strokeWidth={1.8} aria-hidden />
+            ) : (
+              <BellOff className="h-[19px] w-[19px] shrink-0" strokeWidth={1.8} aria-hidden />
+            )}
+            {sonido ? "Sonido activado" : "Sonido silenciado"}
+          </button>
+        ) : (
+          <span className="flex h-11 w-11 items-center justify-center">{campana}</span>
+        )}
         {boton(SETTINGS_ITEM)}
         <div ref={cuentaRef} className="relative">
           <button
@@ -506,9 +622,15 @@ function Riel({
             aria-expanded={cuenta}
             aria-haspopup="dialog"
             title={userName}
-            className="flex h-11 w-11 items-center justify-center rounded-full bg-riel-activo text-[13px] font-bold text-riel-activo-texto focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className={cn(
+              "flex h-11 items-center rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+              conNombres ? "w-full gap-3 pr-3 hover:bg-accent" : "w-11 justify-center"
+            )}
           >
-            {initials(userName)}
+            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-riel-activo text-[13px] font-bold text-riel-activo-texto">
+              {initials(userName)}
+            </span>
+            {conNombres && <span className="min-w-0 truncate text-left text-[13.5px] font-semibold text-foreground">{userName}</span>}
           </button>
           {cuenta && (
             <div
