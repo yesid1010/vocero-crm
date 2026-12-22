@@ -55,14 +55,14 @@ Revisión de código contra las diez categorías de OWASP Top 10 (2021), con evi
 
 ### A06 · Componentes vulnerables
 
-`pnpm audit` (21 dic 2026): 17 avisos en total, **1 crítico, 9 altos y 7 moderados**.
+`pnpm audit` (21 dic 2026, antes de los overrides): 17 avisos en total, **1 crítico, 9 altos y 7 moderados**.
 
 | Alcance | Paquetes | Riesgo real |
 |---|---|---|
 | Solo desarrollo y build | `cross-spawn` (crítico y altos, solo Windows, vía eslint), `brace-expansion` (vía eslint), `nanoid` y `postcss` (vía autoprefixer en el build) | No viajan en la imagen de producción; el de `cross-spawn` solo aplica en Windows |
 | Producción (`pnpm audit --prod`) | 4 moderados: `semver` (ReDoS, vía `sharp` y `next`), `baseline-browser-mapping`, `esbuild` (servidor de desarrollo de `drizzle-kit`) | Ninguno procesa datos del usuario |
 
-**Acción recomendada:** revisar si el autor los corrige al subir versiones (Dependabot avisa); si no, agregar `overrides` de pnpm para las versiones corregidas en un PR aparte, para no mezclar cambios del lockfile con código.
+**Corregido (overrides):** `pnpm-workspace.yaml` fuerza las versiones corregidas de `cross-spawn`, `brace-expansion`, `nanoid`, `postcss`, `postcss-selector-parser`, `semver`, `baseline-browser-mapping` y el `esbuild` de `@esbuild-kit`, siempre dentro de la versión mayor que piden los paquetes; el `esbuild` propio pasa a `^0.25.12`. `pnpm audit`: **0 vulnerabilidades**. Verificado: lint, unitarias, integración, build, `drizzle-kit generate`/`migrate` y los scripts con esbuild. Al traer versiones del autor, quitar los overrides que su lockfile ya resuelva.
 
 ### A07 · Fallas de identificación y autenticación
 
@@ -95,5 +95,5 @@ Revisión de código contra las diez categorías de OWASP Top 10 (2021), con evi
 | MFA y auditoría de accesos | Fase 6 (F6-08, F6-10) |
 | Alertas operativas | Fase 8 (F8-11) |
 | CSP completa | ✅ Hecha (`src/proxy.ts`, `pnpm test:e2e:csp`) |
-| `overrides` para dependencias de desarrollo y moderadas de producción | Nueva tarea, PR aparte |
+| `overrides` para dependencias de desarrollo y moderadas de producción | ✅ Hecho (`pnpm audit`: 0) |
 | `META_APP_SECRET` obligatorio en producción | Fase 4, al activar Embedded Signup |
