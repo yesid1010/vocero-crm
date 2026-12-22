@@ -4,6 +4,14 @@ Cambios propios sobre Vocero CRM. Los del autor siguen en `CHANGELOG.md`.
 
 ## Sin publicar
 
+### Seguridad: CSP completa
+
+- `src/proxy.ts` + `src/lib/csp.ts`: CSP con nonce por petición en todas las
+  páginas (scripts solo con nonce + `'strict-dynamic'`, sin `unsafe-inline`
+  ni `unsafe-eval` en producción, `object-src 'none'`, `base-uri`/`form-action`
+  propios). Cierra el pendiente A05 de `docs/seguridad.md`.
+- `pnpm test:e2e:csp`: Chrome real con sesión, 8 páginas, 27/27.
+
 ### Operación (F4-03 a F4-06)
 
 - **Despliegue** (`ops/`): `preparar-servidor.sh` (Docker, firewall, imágenes

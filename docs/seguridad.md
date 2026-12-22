@@ -12,7 +12,7 @@ Revisión de código contra las diez categorías de OWASP Top 10 (2021), con evi
 | A02 Fallas criptográficas | ✅ bien | — |
 | A03 Inyección | ✅ bien | — |
 | A04 Diseño inseguro | ⚠️ aceptado | Diseño de una organización por instancia (Fase 5) |
-| A05 Configuración insegura | ✅ corregido en el fork | CSP completa pendiente |
+| A05 Configuración insegura | ✅ corregido en el fork | — |
 | A06 Componentes vulnerables | ⚠️ medio | 4 moderadas en producción; críticas y altas solo en herramientas de desarrollo |
 | A07 Autenticación | ⚠️ medio | Sin MFA (Fase 6), sin verificación de correo |
 | A08 Integridad | ⚠️ medio | Firma de webhooks opcional |
@@ -50,7 +50,8 @@ Revisión de código contra las diez categorías de OWASP Top 10 (2021), con evi
 ### A05 · Configuración insegura
 
 - **Corregido (spec 101):** la app no arranca con valores `REEMPLAZA_…`; `SETUP_TOKEN` protege el primer registro; `pnpm doctor` avisa si faltan `META_APP_SECRET` o `SETUP_TOKEN` en producción; seis cabeceras de seguridad.
-- **Abierto:** solo `frame-ancestors` de CSP. Una CSP completa necesita inventariar los scripts en línea de Next y el SDK de Facebook del alta de Meta.
+- **Corregido (CSP completa):** `src/proxy.ts` pone en cada página una CSP con un nonce nuevo por petición (`src/lib/csp.ts`): scripts solo con ese nonce más `'strict-dynamic'` (el SDK de Facebook del alta de Meta entra porque lo carga un script con nonce), sin `'unsafe-inline'` ni `'unsafe-eval'` en producción; `object-src 'none'`, `base-uri` y `form-action` en `'self'`, `frame-ancestors 'self'` y `upgrade-insecure-requests`. Los estilos llevan `'unsafe-inline'` a propósito: React escribe `style={…}` como atributo y un nonce en `style-src` lo bloquearía; inyectar estilos no ejecuta código. Las rutas `/api` siguen con las cabeceras fijas.
+- **Verificado en Chrome** (`pnpm test:e2e:csp`): 8 páginas con sesión, nada bloqueado, todas hidratan y la navegación del cliente funciona; con la CSP rota a propósito (sin nonce) la prueba falla. Única violación esperada y filtrada: Zod prueba `Function("")` para decidir si compila validadores, la CSP lo bloquea y Zod sigue sin compilar.
 
 ### A06 · Componentes vulnerables
 
@@ -93,6 +94,6 @@ Revisión de código contra las diez categorías de OWASP Top 10 (2021), con evi
 | RLS y suite de aislamiento entre organizaciones | Fase 5 (F5-02 a F5-04, F5-16) |
 | MFA y auditoría de accesos | Fase 6 (F6-08, F6-10) |
 | Alertas operativas | Fase 8 (F8-11) |
-| CSP completa | Nueva tarea, antes de la Fase 5 |
+| CSP completa | ✅ Hecha (`src/proxy.ts`, `pnpm test:e2e:csp`) |
 | `overrides` para dependencias de desarrollo y moderadas de producción | Nueva tarea, PR aparte |
 | `META_APP_SECRET` obligatorio en producción | Fase 4, al activar Embedded Signup |
