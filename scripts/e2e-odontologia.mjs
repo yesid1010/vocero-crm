@@ -7,13 +7,16 @@
  * prueba no necesita llave de IA: es determinista.
  *
  * Uso: node --env-file=.env scripts/e2e-odontologia.mjs  (pnpm test:e2e:odontologia)
+ * En tu instancia local: E2E_EMAIL=tu@correo E2E_PASSWORD=… (tu cuenta). Usa
+ * el WhatsApp (mock) que ya tengas conectado. Ojo: carga el kit odontológico
+ * (rol, conocimiento base, respuestas rápidas) y deja el agente apagado.
  * Requiere: app viva con WA_MOCK_ENABLED=true, AGENDA=on, BOT_API_KEY y
  * BRAIN_DISPATCH_URL apuntando a una Nea de la rama del fork.
  */
 
 const BASE = process.env.APP_BASE_URL ?? "http://localhost:3000";
 const BOT_KEY = process.env.BOT_API_KEY ?? "";
-const PN = "PN-E2E-1";
+let PN = "PN-E2E-1";
 const RUN = Date.now().toString(36);
 const DIGITOS = String(Date.now() % 1_000_000).padStart(6, "0");
 const TELEFONO = "+57 300 555 0101";
@@ -71,16 +74,30 @@ async function main() {
     process.exit(2);
   }
   console.log(`== Setup (${BASE}) ==`);
-  const email = "e2e@vocero.test";
-  const password = "password-e2e-123";
-  let r = await api("/api/auth/sign-up/email", { method: "POST", body: JSON.stringify({ email, password, name: "Operador E2E" }) });
-  if (!r.res.ok) r = await api("/api/auth/sign-in/email", { method: "POST", body: JSON.stringify({ email, password }) });
-  ok("registro o login del operador", r.res.ok, JSON.stringify(r.json));
-  const conn = await api("/api/settings/whatsapp", {
-    method: "PUT",
-    body: JSON.stringify({ wabaId: "WABA-E2E", phoneNumberId: PN, token: "tok-e2e" }),
-  });
-  ok("conexión de WhatsApp (wa-mock)", conn.res.ok, JSON.stringify(conn.json));
+  // En tu instancia local: tu cuenta (E2E_EMAIL / E2E_PASSWORD).
+  const email = process.env.E2E_EMAIL ?? "e2e@vocero.test";
+  const password = process.env.E2E_PASSWORD ?? "password-e2e-123";
+  let r = await api("/api/auth/sign-in/email", { method: "POST", body: JSON.stringify({ email, password }) });
+  if (!r.res.ok && !process.env.E2E_EMAIL) {
+    r = await api("/api/auth/sign-up/email", { method: "POST", body: JSON.stringify({ email, password, name: "Operador E2E" }) });
+  }
+  ok("login del operador", r.res.ok, JSON.stringify(r.json));
+  if (!r.res.ok) {
+    console.log("\nNo pude entrar. Usa E2E_EMAIL y E2E_PASSWORD con la cuenta con la que entras al CRM.");
+    process.exit(1);
+  }
+  // Con un WhatsApp (mock) ya conectado se usa ese número.
+  const actual = (await api("/api/settings/whatsapp")).json?.connection;
+  if (actual?.phoneNumberId) {
+    PN = actual.phoneNumberId;
+    ok(`usa el WhatsApp ya conectado (${PN})`, true);
+  } else {
+    const conn = await api("/api/settings/whatsapp", {
+      method: "PUT",
+      body: JSON.stringify({ wabaId: "WABA-E2E", phoneNumberId: PN, token: "tok-e2e" }),
+    });
+    ok("conexión de WhatsApp (wa-mock)", conn.res.ok, JSON.stringify(conn.json));
+  }
 
   console.log("== Kit odontológico (como el dueño) ==");
   const malo = await api("/api/fork/kit-odontologia", { method: "POST", body: JSON.stringify({ telefonoUrgencias: "llámame" }) });
@@ -97,7 +114,11 @@ async function main() {
   ok("el conocimiento base viaja al cerebro", /cita de valoración/.test(bot?.kb ?? "") && /no damos diagnósticos ni recetas/.test(bot?.kb ?? ""));
 
   const on = await api("/api/agent/profile", { method: "PUT", body: JSON.stringify({ enabled: true }) });
-  ok("el agente se enciende (Nea contesta su /health)", on.res.ok, JSON.stringify(on.json));
+  ok(
+    "el agente se enciende (Nea contesta su /health)",
+    on.res.ok,
+    `${JSON.stringify(on.json)} — ¿Nea corre en el puerto 8000 y BRAIN_DISPATCH_URL está en el .env? Si acabas de levantarla, espera un minuto y repite.`
+  );
   if (!on.res.ok) return fin();
 
   console.log("== Urgencia ==");
