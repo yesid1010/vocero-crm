@@ -4,6 +4,12 @@ Cambios propios sobre Vocero CRM. Los del autor siguen en `CHANGELOG.md`.
 
 ## Sin publicar
 
+### Seguridad: dependencias
+
+- `overrides` en `pnpm-workspace.yaml` para 8 dependencias transitivas y
+  `esbuild` a `^0.25.12`: `pnpm audit` pasa de 17 avisos (1 crítico, 9 altos)
+  a 0.
+
 ### Seguridad: CSP completa
 
 - `src/proxy.ts` + `src/lib/csp.ts`: CSP con nonce por petición en todas las
