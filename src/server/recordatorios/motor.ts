@@ -154,6 +154,11 @@ export async function reconciliar(org: string, now = new Date()): Promise<{ prog
       // daría por pasado y se perdería solo porque el barrido llegó tarde
       // (reinicio, caída). Al enviarlo se re-valida todo.
       if (ya?.status === "pendiente" && ya.dueAt.getTime() <= now.getTime()) continue;
+      // Uno que está en reintentos (falló y espera 1, 5 o 15 min) tampoco se
+      // re-planea: hacerlo le devolvería la hora ideal y le borraría los
+      // intentos, y nunca llegaría a «fallido» ni a avisar al equipo. Si la
+      // cita se cancela, el paso 1 lo anula igual; al enviar se re-valida.
+      if (ya?.status === "pendiente" && ya.attempts > 0) continue;
       const status = p.dueAt ? "pendiente" : "omitido";
       const dueAt = p.dueAt ?? c.scheduledAt;
       if (ya && ya.status === status && ya.dueAt.getTime() === dueAt.getTime()) continue;

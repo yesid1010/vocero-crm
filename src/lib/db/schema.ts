@@ -1600,6 +1600,8 @@ export const conversationNote = pgTable(
       onDelete: "set null",
     }),
     texto: text("texto").notNull(),
+    /** fork: 103 — La escribió el sistema (recordatorios), no una persona: se muestra «Sistema». */
+    isSystem: boolean("is_system").notNull().default(false),
     createdAt: timestamp("created_at").notNull().defaultNow(),
   },
   (t) => [

@@ -11,7 +11,7 @@ import { publish } from "@/server/events/bus";
 export async function crearNotaDelSistema(organizationId: string, conversationId: string, texto: string): Promise<void> {
   const [fila] = await getDb()
     .insert(schema.conversationNote)
-    .values({ id: newId("conversationNote"), organizationId, conversationId, authorUserId: null, texto })
+    .values({ id: newId("conversationNote"), organizationId, conversationId, authorUserId: null, texto, isSystem: true })
     .returning();
   if (!fila) return;
   const note: NotaDto = {
@@ -21,6 +21,7 @@ export async function crearNotaDelSistema(organizationId: string, conversationId
     createdAt: fila.createdAt.toISOString(),
     autor: null,
     puedeBorrar: false,
+    sistema: true,
   };
   publish(organizationId, { type: "note.new", data: { conversationId, note } });
 }

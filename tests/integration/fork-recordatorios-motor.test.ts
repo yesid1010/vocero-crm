@@ -212,6 +212,29 @@ describe("enviar", () => {
     expect(notas[0]!.texto).toMatch(/No se pudo enviar el recordatorio/);
   });
 
+  it("un reconciliar con otro reloj no reinicia los reintentos (llega a fallido igual)", async () => {
+    const c = await clinica();
+    await motor.reconciliar(c.org, AHORA);
+    envios.fallar = true;
+    const [rem] = await sql`select id from booking_reminder where booking_id = ${c.booking} and kind = '24h'`;
+    let t = new Date("2027-01-04T20:01:00Z");
+    expect(await motor.enviarUno(rem!.id, c.org, t)).toBe("reintento");
+    // Un reconciliar «antes» (el worker con el reloj real, o un barrido que
+    // corrió un instante antes del reintento): la hora ideal aún no pasó.
+    await motor.reconciliar(c.org, AHORA);
+    const [tras] = await sql`select status, attempts, due_at::text as due from booking_reminder where id = ${rem!.id}`;
+    expect(tras).toEqual({ status: "pendiente", attempts: 1, due: "2027-01-04 20:02:00" });
+    for (const espera of [2, 6, 16]) {
+      t = new Date(t.getTime() + espera * 60_000);
+      await motor.reconciliar(c.org, AHORA);
+      await motor.barrido(t);
+    }
+    const [fin] = await sql`select status, attempts from booking_reminder where id = ${rem!.id}`;
+    expect(fin).toEqual({ status: "fallido", attempts: 4 });
+    const notas = await sql`select texto, is_system, author_user_id from conversation_note where conversation_id = ${c.conv}`;
+    expect(notas[0]).toMatchObject({ is_system: true, author_user_id: null });
+  });
+
   it("máximo 2 recordatorios por paciente al día", async () => {
     const c = await clinica();
     for (const hora of ["2027-01-05T21:00:00Z", "2027-01-05T22:00:00Z"]) {

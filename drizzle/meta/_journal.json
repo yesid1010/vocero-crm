@@ -302,6 +302,13 @@
       "when": 1797895288771,
       "tag": "0042_telefono_urgencias",
       "breakpoints": true
+    },
+    {
+      "idx": 43,
+      "version": "7",
+      "when": 1797945681137,
+      "tag": "0043_nota_del_sistema",
+      "breakpoints": true
     }
   ]
 }

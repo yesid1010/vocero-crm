@@ -5,6 +5,7 @@ import { scoped } from "@/lib/db/tenant";
 import { apiError, parseBody, withAuth } from "@/lib/api";
 import { mockGuard } from "@/lib/dev-guard";
 import { enRecordatorios } from "@/server/recordatorios/http";
+import { esFestivoColombia } from "@/server/recordatorios/festivos";
 import { barrido, recordatoriosDeCita } from "@/server/recordatorios/motor";
 
 /**
@@ -14,6 +15,8 @@ import { barrido, recordatoriosDeCita } from "@/server/recordatorios/motor";
  * de la hora, y el arnés tiene que dar el mismo resultado a las 3 a. m.
  *
  *  GET  ?bookingId=…   → la cita (estado, confirmación) y sus recordatorios.
+ *  GET  ?festivo=AAAA-MM-DD → si es festivo en Colombia (el arnés elige un
+ *       día cuyo recordatorio de 24 h caiga en horario permitido).
  *  POST { now: ISO }   → un barrido (reconciliar + enviar) a esa hora.
  */
 export const dynamic = "force-dynamic";
@@ -22,6 +25,11 @@ export const GET = withAuth(async (session, req: Request) => {
   const guard = mockGuard();
   if (guard) return guard;
   return enRecordatorios(async () => {
+    const festivo = new URL(req.url).searchParams.get("festivo");
+    if (festivo) {
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(festivo)) return apiError(422, "invalid", "festivo=AAAA-MM-DD");
+      return Response.json({ festivo: esFestivoColombia(festivo) });
+    }
     const bookingId = new URL(req.url).searchParams.get("bookingId");
     if (!bookingId) return apiError(422, "invalid", "Falta bookingId");
     const filas = await recordatoriosDeCita(session.organizationId, bookingId);

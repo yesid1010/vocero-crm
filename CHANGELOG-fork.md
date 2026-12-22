@@ -4,6 +4,18 @@ Cambios propios sobre Vocero CRM. Los del autor siguen en `CHANGELOG.md`.
 
 ## Sin publicar
 
+### Recordatorios: arreglos tras la prueba en local
+
+- **Reintentos**: un reconciliar podía devolverle a un recordatorio en
+  reintento su hora ideal y ponerle los intentos en 0, así nunca llegaba a
+  «fallido» ni avisaba al equipo. Ahora un recordatorio en reintentos no se
+  re-planea (si la cita se cancela, se anula igual).
+- **Notas del sistema** firmadas «Sistema» en vez de «Alguien del equipo»
+  (migración 0043, `conversation_note.is_system`).
+- **Arnés**: elige un día cuyo día anterior sea hábil (el de 24 h sale a su
+  hora ideal se corra cuando se corra), salta días ocupados por corridas
+  anteriores y se detiene si no puede entrar.
+
 ### Menú lateral con nombres
 
 - En escritorio, el menú muestra el nombre de cada sección junto al icono
