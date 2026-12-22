@@ -11,6 +11,8 @@ export type NotaDto = {
   autor: { id: string; nombre: string } | null;
   /** Calculado para quien pide: el autor o quien configura. */
   puedeBorrar: boolean;
+  /** fork: 103 — Nota automática (recordatorios): se firma «Sistema». */
+  sistema?: boolean;
 };
 
 export const NOTA_MAX = 4096;

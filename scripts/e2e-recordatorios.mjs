@@ -89,6 +89,11 @@ async function preparar() {
     r = await api("/api/auth/sign-up/email", { method: "POST", body: JSON.stringify({ email: EMAIL, password: PASSWORD, name: "Operador E2E" }) });
   }
   ok("login del operador", r.res.ok, r.res.ok ? "" : `${JSON.stringify(r.json)} — en tu instancia, pasa E2E_EMAIL y E2E_PASSWORD`);
+  if (!r.res.ok) {
+    // Sin sesión todo lo demás da 401: mejor parar aquí que seguir en rojo.
+    console.log("\nNo pude entrar. Usa el correo y la clave con los que entras al CRM.");
+    process.exit(1);
+  }
   const actual = (await api("/api/settings/whatsapp")).json?.connection;
   if (actual?.phoneNumberId) {
     PN = actual.phoneNumberId;
@@ -186,12 +191,28 @@ async function conBandera() {
   };
   ok("las 6 conversaciones existen", Object.values(P).every((p) => p.convId && p.contactId));
 
-  // Un día a 3+ días vista (las citas son todas de mañana, 7:00–12:00).
+  // Un día a 3+ días vista con 6 huecos libres (las citas son de mañana,
+  // 7:00–12:00) y cuyo día anterior es hábil (lunes a viernes, no festivo):
+  // así el recordatorio de 24 h sale a su hora ideal, dentro del horario de
+  // la Ley 2300, se corra el arnés el día que se corra. Si una corrida
+  // anterior dejó citas (E2E_CONSERVAR=1), se pasa al día siguiente.
   const hoy = new Date();
-  const dia = diaEnTz(new Date(hoy.getTime() + 3 * 86_400_000));
-  const disp = await api(`/api/calendar/availability?from=${dia}&to=${dia}`);
-  const huecos = (disp.json?.slots ?? []).filter((s) => s.dayIso === dia);
-  ok("hay al menos 6 huecos ese día", huecos.length >= 6, String(huecos.length));
+  let dia = "";
+  let huecos = [];
+  for (let d = 3; d <= 21 && huecos.length < 6; d++) {
+    dia = diaEnTz(new Date(hoy.getTime() + d * 86_400_000));
+    const previo = diaEnTz(new Date(hoy.getTime() + (d - 1) * 86_400_000));
+    // L–V (7:00–19:00 cubre las 7:00–12:00); el sábado abre a las 8:00.
+    const finDeSemana = [0, 6].includes(new Date(`${previo}T12:00:00Z`).getUTCDay());
+    const festivo = (await api(`/api/dev/recordatorios?festivo=${previo}`)).json?.festivo === true;
+    if (finDeSemana || festivo) {
+      huecos = [];
+      continue;
+    }
+    const disp = await api(`/api/calendar/availability?from=${dia}&to=${dia}`);
+    huecos = (disp.json?.slots ?? []).filter((s) => s.dayIso === dia);
+  }
+  ok("hay al menos 6 huecos ese día", huecos.length >= 6, `${dia}: ${huecos.length}`);
   const lista = Object.values(P);
   for (const [i, p] of lista.entries()) {
     const r = await api("/api/bookings", {
@@ -205,7 +226,10 @@ async function conBandera() {
 
   console.log("== Programación ==");
   // Un barrido «ahora» (antes de que venza nada) solo programa.
-  await barrido(new Date());
+  // Programa «un día antes» de las citas (el día puede quedar más allá del
+  // horizonte del reloj real si hubo que saltar domingos o festivos).
+  const primera = Math.min(...lista.map((p) => Date.parse(p.startUtc)));
+  await barrido(new Date(primera - 26 * 3_600_000));
   const plan = await cita(P.confirma.bookingId);
   const r24 = plan?.reminders?.find((r) => r.kind === "24h");
   const r2 = plan?.reminders?.find((r) => r.kind === "2h");

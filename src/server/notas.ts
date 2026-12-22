@@ -50,6 +50,7 @@ function aDto(
     createdAt: fila.createdAt.toISOString(),
     autor: fila.authorUserId ? { id: fila.authorUserId, nombre: autorNombre ?? "Alguien del equipo" } : null,
     puedeBorrar: puedeBorrarNota(fila.authorUserId, quien.userId, quien.configura),
+    sistema: fila.isSystem, // fork: 103
   };
 }
 
