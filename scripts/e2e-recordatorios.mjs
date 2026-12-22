@@ -12,14 +12,22 @@
  * Con RECORDATORIOS apagada: toda la superficie nueva es 404.
  *
  * Uso: node --env-file=.env scripts/e2e-recordatorios.mjs  (pnpm test:e2e:recordatorios)
+ * En tu instancia local: E2E_EMAIL=tu@correo E2E_PASSWORD=… (tu cuenta). Usa
+ * el WhatsApp (mock) que ya tengas conectado y devuelve el horario de la
+ * clínica al terminar. E2E_CONSERVAR=1 deja las citas para mirarlas.
  * Requiere: app viva con WA_MOCK_ENABLED=true, AGENDA=on, BD migrada.
  */
 
 const BASE = process.env.APP_BASE_URL ?? "http://localhost:3000";
 const ON = /^(on|1|true|si|sí|yes)$/i.test((process.env.RECORDATORIOS ?? "").trim());
 // Una instancia = un negocio: el mismo operador y número que los demás arneses.
-const PN = "PN-E2E-1";
-const WABA = "WABA-E2E";
+// Con un WhatsApp (mock) ya conectado se usa ese número; si no, este.
+let PN = "PN-E2E-1";
+let WABA = "WABA-E2E";
+// En tu instancia local: tu propia cuenta (E2E_EMAIL / E2E_PASSWORD).
+const EMAIL = process.env.E2E_EMAIL ?? "e2e@vocero.test";
+const PASSWORD = process.env.E2E_PASSWORD ?? "password-e2e-123";
+let horarioOriginal = null;
 const RUN = Date.now().toString(36);
 const DIGITOS = String(Date.now() % 1_000_000).padStart(6, "0");
 const TZ = "America/Bogota";
@@ -76,16 +84,23 @@ const cita = async (id) => (await api(`/api/dev/recordatorios?bookingId=${id}`))
 const diaEnTz = (d) => new Intl.DateTimeFormat("en-CA", { timeZone: TZ }).format(d);
 
 async function preparar() {
-  const email = "e2e@vocero.test";
-  const password = "password-e2e-123";
-  let r = await api("/api/auth/sign-up/email", { method: "POST", body: JSON.stringify({ email, password, name: "Operador E2E" }) });
-  if (!r.res.ok) r = await api("/api/auth/sign-in/email", { method: "POST", body: JSON.stringify({ email, password }) });
-  ok("registro o login del operador", r.res.ok, JSON.stringify(r.json));
-  const conn = await api("/api/settings/whatsapp", {
-    method: "PUT",
-    body: JSON.stringify({ wabaId: WABA, phoneNumberId: PN, token: "tok-e2e" }),
-  });
-  ok("conexión de WhatsApp (wa-mock)", conn.res.ok, JSON.stringify(conn.json));
+  let r = await api("/api/auth/sign-in/email", { method: "POST", body: JSON.stringify({ email: EMAIL, password: PASSWORD }) });
+  if (!r.res.ok && !process.env.E2E_EMAIL) {
+    r = await api("/api/auth/sign-up/email", { method: "POST", body: JSON.stringify({ email: EMAIL, password: PASSWORD, name: "Operador E2E" }) });
+  }
+  ok("login del operador", r.res.ok, r.res.ok ? "" : `${JSON.stringify(r.json)} — en tu instancia, pasa E2E_EMAIL y E2E_PASSWORD`);
+  const actual = (await api("/api/settings/whatsapp")).json?.connection;
+  if (actual?.phoneNumberId) {
+    PN = actual.phoneNumberId;
+    WABA = actual.wabaId ?? WABA;
+    ok(`usa el WhatsApp ya conectado (${PN})`, true);
+  } else {
+    const conn = await api("/api/settings/whatsapp", {
+      method: "PUT",
+      body: JSON.stringify({ wabaId: WABA, phoneNumberId: PN, token: "tok-e2e" }),
+    });
+    ok("conexión de WhatsApp (wa-mock)", conn.res.ok, JSON.stringify(conn.json));
+  }
 }
 
 async function sinBandera() {
@@ -106,6 +121,8 @@ async function paciente(sufijo, nombre, tel) {
 
 async function conBandera() {
   console.log("== Configuración (como el dueño) ==");
+  // Se guarda el horario de la clínica y se devuelve al final.
+  horarioOriginal = (await api("/api/calendar/settings")).json?.settings ?? null;
   const horas = { start: "07:00", end: "12:00" };
   const dias = Object.fromEntries(["mon", "tue", "wed", "thu", "fri", "sat", "sun"].map((d) => [d, [horas]]));
   const cal = await api("/api/calendar/settings", {
@@ -208,7 +225,7 @@ async function conBandera() {
     return wd !== "Sun" && h >= 7 && h < 19;
   })();
   ok("la hora de envío cae en el horario de la Ley 2300", enHorario, String(pendientes.length));
-  if (pendientes.length === 0) return;
+  if (pendientes.length === 0) return restaurarHorario();
 
   console.log("== Envío ==");
   await api("/api/dev/wa-mock/outbox", { method: "DELETE" });
@@ -300,14 +317,35 @@ async function conBandera() {
   const pagina = await fetch(`${BASE}/settings/calendar`, { headers: { cookie } });
   ok("Ajustes → Agenda abre", pagina.status === 200, String(pagina.status));
 
-  // Limpieza: cancelar lo que quedó para no ensuciar la agenda.
-  for (const p of lista) await api(`/api/bookings/${p.bookingId}`, { method: "PATCH", body: JSON.stringify({ action: "cancel" }) });
+  // Limpieza: cancelar lo que quedó para no ensuciar la agenda. Con
+  // E2E_CONSERVAR=1 se dejan, para mirarlas después en Citas y la Bandeja.
+  if (process.env.E2E_CONSERVAR !== "1") {
+    for (const p of lista) await api(`/api/bookings/${p.bookingId}`, { method: "PATCH", body: JSON.stringify({ action: "cancel" }) });
+  }
+  await restaurarHorario();
+}
+
+async function restaurarHorario() {
+  if (!horarioOriginal) return;
+  const { weeklyHours, timezone, minNoticeHours, maxDaysAhead } = horarioOriginal;
+  const r = await api("/api/calendar/settings", {
+    method: "PUT",
+    body: JSON.stringify({ weeklyHours, timezone, minNoticeHours, maxDaysAhead }),
+  });
+  ok("se devuelve el horario que tenía la clínica", r.res.ok, JSON.stringify(r.json));
+  horarioOriginal = null;
 }
 
 async function main() {
   console.log(`== Setup (${BASE}, RECORDATORIOS=${ON ? "on" : "off"}) ==`);
   await preparar();
-  if (ON) await conBandera();
+  if (ON) {
+    try {
+      await conBandera();
+    } finally {
+      await restaurarHorario(); // también si algo falla a mitad
+    }
+  }
   else await sinBandera();
   console.log(`\n${checks - failures}/${checks} checks en verde`);
   process.exit(failures > 0 ? 1 : 0);

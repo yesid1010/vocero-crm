@@ -4,6 +4,12 @@ Automatizado: `pnpm test:e2e:recordatorios` (`scripts/e2e-recordatorios.mjs`)
 con la app viva, `WA_MOCK_ENABLED=true`, `AGENDA=on` y `RECORDATORIOS=on`.
 Con la bandera apagada el mismo arnés comprueba que todo es 404.
 
+En tu instancia local (con tus datos): `E2E_EMAIL=tu@correo E2E_PASSWORD=… pnpm
+test:e2e:recordatorios`. Entra con tu cuenta, usa el WhatsApp (mock) que ya
+tengas conectado y devuelve el horario de la clínica al terminar, también si
+algo falla. Con `E2E_CONSERVAR=1` deja las citas para mirarlas en Citas y en la
+Bandeja.
+
 El reloj del barrido lo pone el arnés (`POST /api/dev/recordatorios`, solo con
 mocks): el horario de la Ley 2300 depende de la hora y el resultado no puede
 depender de a qué hora se corre.
