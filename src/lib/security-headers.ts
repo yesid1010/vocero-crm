@@ -1,10 +1,10 @@
 // fork: F1-09 — cabeceras de seguridad para todas las respuestas
 // (las aplica `next.config.ts`).
 //
-// Sin CSP completa todavía (Next usa scripts en línea y el alta de Meta carga
-// el SDK de Facebook): solo `frame-ancestors`, que impide que otra web incruste
-// el CRM (clickjacking). El micrófono queda para la propia app (notas de voz en
-// la Bandeja).
+// La CSP completa (con nonce) la pone `src/proxy.ts` en las páginas. Aquí va
+// solo `frame-ancestors` para todo lo demás (/api, estáticos): que otra web no
+// incruste el CRM (clickjacking). El micrófono queda para la propia app (notas
+// de voz en la Bandeja).
 export const SECURITY_HEADERS: ReadonlyArray<{ key: string; value: string }> = [
   { key: "X-Content-Type-Options", value: "nosniff" },
   { key: "X-Frame-Options", value: "SAMEORIGIN" },

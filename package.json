@@ -20,6 +20,7 @@
     "test:e2e:calendario": "node --env-file=.env scripts/e2e-calendario.mjs",
     "test:e2e:agenda-pro": "node --env-file=.env scripts/e2e-agenda-pro.mjs",
     "test:e2e:recordatorios": "node --env-file=.env scripts/e2e-recordatorios.mjs",
+    "test:e2e:csp": "node --env-file-if-exists=.env scripts/e2e-csp.mjs",
     "test:ops": "shellcheck -x -P SCRIPTDIR ops/*.sh tests/ops/probar-ops.sh && bash tests/ops/probar-ops.sh",
     "test:e2e:odontologia": "node --env-file=.env scripts/e2e-odontologia.mjs",
     "test:e2e:resultados": "node --env-file=.env scripts/e2e-resultados.mjs",
